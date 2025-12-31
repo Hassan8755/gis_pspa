@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+  <h3 class="mb-4 text-primary"><i class="bi bi-people"></i> Manage User Permissions</h3>
+
+  <table class="table table-bordered table-hover">
+    <thead class="table-light">
+      <tr>
+        <th>User</th>
+        <th class="text-center">Add Project</th>
+        <th class="text-center">Edit Project</th>
+        <th class="text-center">Delete Project</th>
+        <th class="text-center">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for user in users %}
+      <form method="POST" action="{{ url_for('update_permissions', user_id=user.id) }}">
+        <tr>
+          <td><strong>{{ user.username }}</strong></td>
+
+          {% for perm in all_permissions %}
+          <td class="text-center">
+            <input type="checkbox" name="permissions" value="{{ perm }}"
+              {% if perm in user_permissions.get(user.id, []) %} checked {% endif %}>
+          </td>
+          {% endfor %}
+
+          <td class="text-center">
+            <button type="submit" class="btn btn-sm btn-success">Save</button>
+          </td>
+        </tr>
+      </form>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

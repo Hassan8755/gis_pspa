@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4" style="background-color: #f4f6f9; min-height: 100vh;">
+
+  <!-- 🔹 Action Navbar -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 p-3 bg-primary text-white rounded shadow-sm">
+    <h4 class="mb-2 mb-sm-0">Project Details View</h4>
+    <div class="d-flex flex-wrap gap-2">
+      <!-- 🟡 Update Button -->
+      <a href="#" id="updateBtn" class="btn btn-warning btn-sm fw-semibold">Update</a>
+
+      {% if session.get('user_role') == 'admin' %}
+        <!-- 🔴 Delete -->
+        <form id="deleteForm-{{ project.id }}" method="POST" class="d-inline"
+              action="{{ url_for('delete_project', id=project.id) }}">
+          <button type="button" class="btn btn-danger btn-sm fw-semibold"
+                  onclick="confirmAction('delete', {{ project.id }})">Delete</button>
+        </form>
+        <!-- ⚫ Drop Site -->
+        <form id="dropForm-{{ project.id }}" method="POST" class="d-inline"
+              action="{{ url_for('drop_site', id=project.id) }}">
+          <button type="button" class="btn btn-secondary btn-sm fw-semibold"
+                  onclick="confirmAction('drop', {{ project.id }})">Drop Site</button>
+        </form>
+        <!-- 🟠 On-Hold -->
+        <form id="onholdForm-{{ project.id }}" method="POST" class="d-inline"
+              action="{{ url_for('onhold_project', id=project.id) }}">
+          <button type="button" class="btn btn-warning btn-sm fw-semibold"
+                  onclick="confirmAction('onhold', {{ project.id }})">On-Hold</button>
+        </form>
+        <!-- 🟢 Re-Activate -->
+        <form id="reactiveForm-{{ project.id }}" method="POST" class="d-inline"
+              action="{{ url_for('bulk_reactivate') }}">
+          <input type="hidden" name="ids" value="{{ project.id }}">
+          <input type="hidden" name="table" value="onhold_projects">
+          <button type="button" class="btn btn-success btn-sm fw-semibold"
+                  onclick="confirmAction('reactive', {{ project.id }})">Re-Activate</button>
+        </form>
+        <!-- 🔵 Fix Progress -->
+        <form id="fixForm-{{ project.id }}" method="POST" class="d-inline"
+              action="{{ url_for('fix_progress', id=project.id) }}">
+          <button type="button" class="btn btn-info btn-sm fw-semibold"
+                  onclick="confirmAction('fix', {{ project.id }})">Fix Progress</button>
+        </form>
+      {% endif %}
+        <!-- 🔵 Download Project -->
+<div class="btn-group">
+  <button type="button" class="btn btn-info btn-sm fw-semibold dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+    Download
+  </button>
+  <ul class="dropdown-menu">
+    <li>
+      <a class="dropdown-item" href="#" onclick="confirmDownload('pdf', {{ project.id }})">PDF</a>
+    </li>
+    <li>
+      <a class="dropdown-item" href="#" onclick="confirmDownload('excel', {{ project.id }})">Excel</a>
+    </li>
+    <li>
+      <a class="dropdown-item" href="#" onclick="confirmDownload('word', {{ project.id }})">Word</a>
+    </li>
+    <li>
+      <a class="dropdown-item" href="#" onclick="confirmDownload('csv', {{ project.id }})">CSV</a>
+    </li>
+  </ul>
+</div>
+    </div>
+
+  </div>
+
+  <!-- 🔹 Pending Edit Notice -->
+  {% if pending_edit %}
+  <div class="alert alert-warning text-center small shadow-sm">
+    ⚠️ A pending edit has been submitted by 
+    <strong>{{ pending_edit.editor_name }}</strong> on <strong>{{ pending_edit.created_at }}</strong>.
+    <a href="{{ url_for('pending_edits', pending_id=pending_edit.id) }}" class="btn btn-sm btn-primary ms-2">View Changes</a>
+  </div>
+  {% endif %}
+
+  <!-- 🔹 Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, msg in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show small shadow-sm" role="alert">
+          {{ msg }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- 🔹 Project Info Section -->
+  <div class="row g-3">
+    {% macro field(label, value) %}
+    <div class="col-xl-3 col-lg-4 col-md-6 col-sm-12">
+      <div class="d-flex border rounded shadow-sm bg-white h-100">
+        <div class="p-2 text-white fw-bold d-flex align-items-center justify-content-center text-center"
+             style="background-color:#007bff; width:40%; font-size: 13px;">
+          {{ label }}
+        </div>
+        <div class="p-2 flex-grow-1 bg-light d-flex align-items-center" style="font-size: 13px;">
+          {{ value if value else "-" }}
+        </div>
+      </div>
+    </div>
+    {% endmacro %}
+
+    {{ field("ID", project.id) }}
+    {{ field("Name", project.name) }}
+    {{ field("Code", project.code) }}
+    {{ field("Title", project.title) }}
+    {{ field("Cluster", project.cluster) }}
+    {{ field("Description", project.description) }}
+    {{ field("Plant Type", project.plant_type) }}
+    {{ field("Category", project.category) }}
+    {{ field("Work Order Date", project.work_order_date) }}
+    {{ field("Source", project.source) }}
+    {{ field("Land Ownership", project.land_ownership) }}
+    {{ field("Solar Availability", project.solar_availability) }}
+    {{ field("Zone", project.zone) }}
+    {{ field("Division", project.division) }}
+    {{ field("District", project.district) }}
+    {{ field("Tehsil", project.tehsil) }}
+  
+    {{ field("Latitude", project.latitude) }}
+    {{ field("Longitude", project.longitude) }}
+    {{ field("Contractor", project.contractor) }}
+    {{ field("Contractor Contact", project.contractor_contact) }}
+    {{ field("Elec. Con. Reference No.", project.elec_ref_no) }}
+    {{ field("Population Count", project.population_count) }}
+    {{ field("Status", project.status) }}
+    {{ field("Remarks", project.remarks) }}
+  </div>
+
+<!-- 🔹 Map + Attachments -->
+<div class="row mt-4 gy-3">
+  <!-- 🗺️ Map -->
+  <div class="col-lg-8 col-md-12">
+    <h5 class="fw-bold mb-0 p-2 text-white" style="background-color: #198754; border-radius: 5px 5px 0 0;">
+      <i class="fa-solid fa-map-location-dot me-1"></i>Map
+    </h5>
+    <div class="border border-dark rounded-bottom shadow-sm p-2 bg-white">
+      <div id="map" style="height: 420px; width: 100%; border-radius: 5px;"></div>
+    </div>
+  </div>
+
+  <!-- 📎 Attachments -->
+  <div class="col-lg-4 col-md-12">
+    <h5 class="fw-bold mb-0 p-2 text-white" style="background-color: #0d6efd; border-radius: 5px 5px 0 0;">
+      <i class="fa-solid fa-paperclip me-1"></i>Attachments
+    </h5>
+    <div class="border border-dark rounded-bottom shadow-sm bg-white p-3">
+      <div class="border border-secondary rounded p-2 mb-3">
+        <h6 class="fw-bold mb-2">Images</h6>
+        {% if project.attachments_list and project.attachments_list|length > 0 %}
+        <div class="row g-2">
+          {% for img in project.attachments_list %}
+            <div class="col-6 text-center">
+              <img src="{{ url_for('static', filename=img) }}" 
+                   class="img-thumbnail rounded shadow-sm"
+                   style="width: 100%; max-height: 130px; object-fit: cover;">
+            </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small">No images uploaded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+  <!-- ✅ Confirm + Update Popup Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    // 🔹 Confirm Actions for Admin Buttons
+    function confirmAction(action, id) {
+      let message = "", formId = "";
+      switch(action){
+        case "delete": message = "Are you sure you want to delete this project?"; formId = "deleteForm-" + id; break;
+        case "drop": message = "Are you sure you want to drop this site?"; formId = "dropForm-" + id; break;
+        case "reactive": message = "Are you sure you want to re-activate this project?"; formId = "reactiveForm-" + id; break;
+        case "onhold": message = "Are you sure you want to mark this project as On-Hold?"; formId = "onholdForm-" + id; break;
+        case "fix": message = "Are you sure you want to fix the progress of this project?"; formId = "fixForm-" + id; break;
+      }
+      if(confirm(message)) document.getElementById(formId).submit();
+    }
+
+    // 🔹 SweetAlert for Completed Project
+    document.getElementById("updateBtn").addEventListener("click", function(e) {
+      const status = "{{ project.status|lower }}";
+      const projectId = "{{ project.id }}";
+
+      if (status === "completed" && "{{ session.get('user_role') }}" !== "admin") {
+        e.preventDefault();
+        Swal.fire({
+          icon: "info",
+          title: "Project Already Completed",
+          text: "This project is already completed and cannot be edited by non-admin users.",
+          confirmButtonColor: "#007bff",
+        });
+      } else {
+        window.location.href = `/edit_project/${projectId}`;
+      }
+    });
+  </script>
+
+  <!-- 🔹 Leaflet Map -->
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+let map = L.map('map').setView([30.8, 72.7], 7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+// Main Project Marker
+{% if project.latitude and project.longitude %}
+let mainPopup = `<b>{{ project.name }}</b><br>
+                 <span style='color:#0d6efd; font-weight:600;'>Status: {{ project.status }}</span>`;
+{% if project.first_image %}
+mainPopup += `<br><img src="{{ url_for('static', filename=project.first_image) }}" 
+                     width="150" style="border-radius:8px; margin-top:6px;">`;
+{% endif %}
+L.marker([{{ project.latitude }}, {{ project.longitude }}])
+  .addTo(map)
+  .bindPopup(mainPopup);
+map.setView([{{ project.latitude }}, {{ project.longitude }}], 13);
+{% endif %}
+
+// Sub-sites Markers
+{% for site in sub_sites %}
+{% if site.latitude and site.longitude %}
+let popup_{{ loop.index }} = `<b>{{ site.name }}</b><br>
+                              <span style='color:#0d6efd; font-weight:600;'>Status: {{ site.status }}</span>`;
+{% if site.first_image %}
+popup_{{ loop.index }} += `<br><img src="{{ url_for('static', filename=site.first_image) }}" 
+                                   width="120" style="border-radius:6px; margin-top:5px;">`;
+{% endif %}
+L.marker([{{ site.latitude }}, {{ site.longitude }}])
+  .addTo(map)
+  .bindPopup(popup_{{ loop.index }});
+{% endif %}
+{% endfor %}
+</script>
+<script>
+  // 🔹 Confirm Download Action
+function confirmDownload(format, id) {
+  Swal.fire({
+    icon: 'question',
+    title: 'Download Project',
+    text: `Do you want to download this project as ${format.toUpperCase()}?`,
+    showCancelButton: true,
+    confirmButtonText: 'Yes, download',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#0d6efd',
+    cancelButtonColor: '#6c757d'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      window.location.href = `/download_project/${id}?format=${format}`;
+    }
+  });
+}
+
+</script>
+
+
+</div>
+{% endblock %}

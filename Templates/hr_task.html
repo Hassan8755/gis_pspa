@@ -1,0 +1,219 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+  <h3 class="mb-4">Add Project</h3>
+  <form method="POST" enctype="multipart/form-data">
+
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label">Project Name</label>
+        <input type="text" name="name" class="form-control" required>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Title</label>
+        <input type="text" name="title" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Code</label>
+        <input type="text" name="code" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Work Order Date</label>
+        <input type="date" name="work_order_date" class="form-control">
+      </div>
+
+      <!-- Zone - Division - District - Tehsil Dropdowns -->
+      <div class="col-md-3">
+        <label for="zone">Zone</label>
+     <select id="zone" name="zone" class="form-control">
+    <option value="">-- Select Zone --</option>
+    {% for zone in punjab_data.keys() %}
+        <option value="{{ zone }}">{{ zone }}</option>
+    {% endfor %}
+    </select>
+
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Division</label>
+        <select id="divisionSelect" name="division" class="form-select" required>
+          <option value="">-- Select Division --</option>
+        </select>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">District</label>
+        <select id="districtSelect" name="district" class="form-select" required>
+          <option value="">-- Select District --</option>
+        </select>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Tehsil</label>
+        <select id="tehsilSelect" name="tehsil" class="form-select" required>
+          <option value="">-- Select Tehsil --</option>
+        </select>
+      </div>
+
+      <!-- NA, PP, UC -->
+      <div class="col-md-2">
+        <label class="form-label">NA</label>
+        <input type="text" name="na" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">PP</label>
+        <input type="text" name="pp" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">UC</label>
+        <input type="text" name="uc" class="form-control">
+      </div>
+
+      <!-- Lat / Lng -->
+      <div class="col-md-3">
+        <label class="form-label">Latitude</label>
+        <input type="text" id="latitude" name="latitude" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Longitude</label>
+        <input type="text" id="longitude" name="longitude" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Contractor</label>
+        <input type="text" name="contractor" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Operator Name</label>
+        <input type="text" name="operator_name" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Operator Contact</label>
+        <input type="text" name="operator_contact" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Elec. Ref No</label>
+        <input type="text" name="elec_ref_no" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Population Count</label>
+        <input type="number" name="population_count" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Plant Type</label>
+        <input type="text" name="plant_type" class="form-control">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Category</label>
+        <input type="text" name="category" class="form-control">
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Remarks</label>
+        <textarea name="remarks" class="form-control"></textarea>
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Attachment</label>
+        <input type="file" name="attachment" class="form-control">
+      </div>
+    </div>
+
+    <!-- Map -->
+    <div class="mt-4">
+      <h5>Project Location Map</h5>
+      <div id="map" style="height: 400px; border: 1px solid #ccc;"></div>
+    </div>
+
+    <div class="mt-4">
+      <button type="submit" class="btn btn-primary">Save Project</button>
+    </div>
+  </form>
+</div>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+  let map = L.map('map').setView([30.8, 72.7], 7); // Punjab center
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  let marker;
+
+  function updateMarker(lat, lng, label="Selected Location") {
+    if (marker) map.removeLayer(marker);
+    marker = L.marker([lat, lng]).addTo(map).bindPopup(label).openPopup();
+    map.setView([lat, lng], 9);
+    document.getElementById("latitude").value = lat;
+    document.getElementById("longitude").value = lng;
+  }
+
+  // Fetch divisions on zone change
+  document.getElementById("zoneSelect").addEventListener("change", function() {
+    let zone = this.value;
+    fetch(`/get_divisions/${zone}`).then(res => res.json()).then(data => {
+      let divisionSelect = document.getElementById("divisionSelect");
+      divisionSelect.innerHTML = `<option value="">-- Select Division --</option>`;
+      data.forEach(d => divisionSelect.innerHTML += `<option value="${d}">${d}</option>`);
+    });
+  });
+
+  // Fetch districts on division change
+  document.getElementById("divisionSelect").addEventListener("change", function() {
+    let zone = document.getElementById("zoneSelect").value;
+    let division = this.value;
+    fetch(`/get_districts/${zone}/${division}`).then(res => res.json()).then(data => {
+      let districtSelect = document.getElementById("districtSelect");
+      districtSelect.innerHTML = `<option value="">-- Select District --</option>`;
+      data.forEach(d => districtSelect.innerHTML += `<option value="${d}">${d}</option>`);
+    });
+  });
+
+  // Fetch tehsils on district change
+  document.getElementById("districtSelect").addEventListener("change", function() {
+    let zone = document.getElementById("zoneSelect").value;
+    let division = document.getElementById("divisionSelect").value;
+    let district = this.value;
+    fetch(`/get_tehsils/${zone}/${division}/${district}`).then(res => res.json()).then(data => {
+      let tehsilSelect = document.getElementById("tehsilSelect");
+      tehsilSelect.innerHTML = `<option value="">-- Select Tehsil --</option>`;
+      data.forEach(t => tehsilSelect.innerHTML += `<option value="${t}">${t}</option>`);
+    });
+
+    // 🔹 District select hone par map par marker lagao
+    updateMarker(30.8, 72.7, district); // temporary lat/lng, aap DB se laa sakte ho
+  });
+
+  // Manual lat/lng update par marker move ho
+  document.getElementById("latitude").addEventListener("change", function() {
+    let lat = parseFloat(this.value);
+    let lng = parseFloat(document.getElementById("longitude").value);
+    if (!isNaN(lat) && !isNaN(lng)) updateMarker(lat, lng);
+  });
+  document.getElementById("longitude").addEventListener("change", function() {
+    let lng = parseFloat(this.value);
+    let lat = parseFloat(document.getElementById("latitude").value);
+    if (!isNaN(lat) && !isNaN(lng)) updateMarker(lat, lng);
+  });
+</script>
+{% endblock %}
+
+<!-- <li class="nav-item mt-3">
+  <a href="{{ url_for('profile') }}" class="nav-link text-white">👤 My Profile</a>
+</li> -->
+
+

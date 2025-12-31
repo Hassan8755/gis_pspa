@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- 🔹 Page Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold text-primary mb-2 mb-md-0">
+      <i class="fa-solid fa-plus-circle me-2"></i>Add New Project
+    </h3>
+    <a href="{{ url_for('project_summary_table') }}" class="btn btn-outline-primary btn-sm">
+      <i class="fa-solid fa-arrow-left me-1"></i>Back to Projects
+    </a>
+  </div>
+
+  <!-- 🔹 Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm small" role="alert">
+          <i class="fa-solid fa-circle-info me-2"></i>{{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- 🔹 Add Project Form Card -->
+  <div class="card shadow-sm border-0 rounded-3">
+    <div class="card-body">
+      <form id="addProjectForm" action="{{ url_for('add_project_summary') }}" method="POST" enctype="multipart/form-data" class="row g-3">
+
+        <!-- Row 1 -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Site Name</label>
+          <input type="text" name="name" class="form-control" placeholder="Enter project name">
+        </div>
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Code</label>
+          <input type="text" name="code" class="form-control" placeholder="Project code">
+        </div>
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Title</label>
+          <input type="text" name="title" class="form-control" placeholder="Project title">
+        </div>
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">plant Type</label>
+          <select name="plant_type" id="plantTypeFilter" class="form-select">
+            <option value="">Select Plant Type</option>
+            <option value="RO">RO</option>
+            <option value="UF">UF</option>
+            <option value="MF">MF</option>
+            <option value="Markaz">Markaz</option>
+            <option value="Surface Water">Surface Water</option>
+            <option value="Source">Source</option>
+            
+          </select>
+        </div>
+       
+
+        <!-- Row 2 -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Category</label>
+          <select name="category" id="categoryFilter" class="form-select">
+            <option value="">Select Category</option>
+            <option value="Stand Alone">Stand Alone</option>
+            <option value="Cluster">Cluster</option>
+          </select>
+        </div>
+        
+        
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Work Order Date</label>
+          <input type="date" name="work_order_date" class="form-control">
+        </div>
+        
+        <!-- ✅ Source -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Source</label>
+          <select name="source" id="SourceFilter" class="form-select">
+            <option value="">Select Source</option>
+            <option value="Bore">Bore</option>
+            <option value="Canal Water">Canal Water</option>
+             <option value="Boreholes">Boreholes</option>
+            <option value="Markaz-e-Aab">Markaz-e-Aab</option>
+          </select>
+        </div>
+        
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Zone</label>
+          <select name="zone" id="zoneFilter" class="form-select">
+            <option value="">Select Zone</option>
+            <option value="North">North</option>
+            <option value="Center">Center</option>
+            <option value="South">South</option>
+          </select>
+        </div>
+
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Division</label>
+          <select name="division" id="divisionFilter" class="form-select">
+            <option value="">Select Division</option>
+          </select>
+        </div>
+
+        <!-- Row 3 -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">District</label>
+          <select name="district" id="districtFilter" class="form-select">
+            <option value="">Select District</option>
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Tehsil</label>
+          <select name="tehsil" id="tehsilFilter" class="form-select">
+            <option value="">Select Tehsil</option>
+          </select>
+        </div>
+
+        <!-- ✅ New Fields (NA, PP, UC) -->
+       <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Project/Pakge</label>
+          <select name="cluster" id="ClusterFilter" class="form-select">
+            <option value="">Select project</option>
+            <option value="ADP">ADP</option>
+            <option value="P1">P-I</option>
+            <option value="P2">P-II</option>
+            <option value="P3">P-III</option>
+            <option value="P4">P-IV</option>
+            <option value="P5">P-V</option>
+         
+          
+          </select>
+        </div>
+       <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Sub Project</label>
+          <select name="sub_project" id="SubProjectFilter" class="form-select">
+            <option value="">Select sub project</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+            <option value="13">13</option>
+          </select>
+        </div>
+
+
+        
+
+      
+        <!-- Row 4 -->
+        <!-- ✅ Yaha Button Add Karo -->
+<div class="col-lg-3 col-md-4 col-sm-6 d-flex align-items-end">
+  <button type="button" id="captureLocationBtn" class="btn btn-success w-100">
+    <i class="fa-solid fa-location-crosshairs me-1"></i> Capture Location
+  </button>
+</div>
+       <!-- Latitude & Longitude Fields -->
+<div class="col-lg-3 col-md-4 col-sm-6">
+  <label class="form-label fw-semibold">Latitude</label>
+  <input type="text" id="latitude" name="latitude" class="form-control" placeholder="e.g. 31.582045" readonly>
+</div>
+<div class="col-lg-3 col-md-4 col-sm-6">
+  <label class="form-label fw-semibold">Longitude</label>
+  <input type="text" id="longitude" name="longitude" class="form-control" placeholder="e.g. 74.329376" readonly>
+</div>
+
+
+
+
+
+
+        <!-- ✅ Land Ownership -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Land Ownership</label>
+          <select name="land_ownership" class="form-select">
+            <option value="">Select Ownership Type</option>
+            <option value="Education">Education</option>
+            <option value="Health">Health</option>
+            <option value="Police Station">Police Station</option>
+            <option value="Mosque">Mosque</option>
+          </select>
+        </div>
+
+        <!-- Row 5 -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">FWO</label>
+          <input type="text" name="contractor" class="form-control" placeholder="FWO">
+        </div>
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Contractor Number</label>
+          <input type="text" name="contractor_contact" class="form-control" placeholder="Contractor number">
+        </div>
+
+        <!-- ✅ Elec. Con. Ref No -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Elec. Con. Ref No</label>
+          <input type="text" name="elec_ref_no" class="form-control">
+        </div>
+
+        <!-- ✅ New: Solar Availability -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Solar Availability</label>
+          <select name="solar_availability" class="form-select">
+            <option value="">Select Option</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Population</label>
+          <input type="number" name="population_count" class="form-control">
+        </div>
+      <!-- Attachments Input + Preview -->
+<!-- Attachments Input + Preview (replace your existing block with this) -->
+<div class="col-lg-3 col-md-4 col-sm-6">
+  <label class="form-label fw-semibold">Attachments (Max 3 Images, 1MB each)</label>
+
+  <input type="file"
+         id="attachmentsInput"
+         name="attachments"
+         class="form-control"
+         accept="image/*"
+         capture="environment"
+         multiple>
+
+  <small class="text-muted">Select up to 3 images, or take photos directly from camera.</small>
+
+  <ul id="attachmentsPreview" class="mt-2 list-group"></ul>
+</div>
+
+
+
+
+
+
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Remarks</label>
+          <textarea name="remarks" class="form-control" rows="1" placeholder="Write remarks here..."></textarea>
+        </div>
+
+        <!-- Duration -->
+        <div class="col-lg-3 col-md-4 col-sm-6">
+          <label class="form-label fw-semibold">Project Duration</label>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="duration_months" id="duration3" value="3" checked>
+            <label class="form-check-label" for="duration3">3 Months</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="duration_months" id="duration6" value="6">
+            <label class="form-check-label" for="duration6">6 Months</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="duration_months" id="duration12" value="12">
+            <label class="form-check-label" for="duration12">1 Year</label>
+          </div>
+        </div>
+
+        <!-- Hidden Status -->
+        <input type="hidden" name="status" value="In Progress">
+
+        <!-- Submit -->
+        <div class="col-12 mt-4 text-end">
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="fa-solid fa-paper-plane me-1"></i>Submit Project
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- Map Section -->
+    <!-- Map Section -->
+    <div class="mt-5">
+      <h5 class="fw-bold text-secondary mb-2">
+        <i class="fa-solid fa-map-location-dot me-2"></i>Map (Punjab)
+      </h5>
+      <div id="map" class="rounded shadow-sm w-100" 
+           style="height: 420px; border:1px solid #dee2e6;"></div>
+    </div>
+  </div> <!-- ✅ closing container-fluid -->
+  
+  
+
+
+<!-- imgages code start -->
+<script>
+
+</script>
+<!-- imgages code end -->
+<!--GPS code start-->
+<script>
+
+</script>
+
+<!--GPS code end-->
+
+
+<script src="{{ url_for('static', filename='js/add_project_summary.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html>
+<head>
+    
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.2.0/css/all.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/python-visualization/folium/folium/templates/leaflet.awesome.rotate.min.css"/>
+    
+            <meta name="viewport" content="width=device-width,
+                initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+            <style>
+                #map_3f4f2dc1658f6c30333d9b6fe8e9671a {
+                    position: relative;
+                    width: 100.0%;
+                    height: 100.0%;
+                    left: 0.0%;
+                    top: 0.0%;
+                }
+                .leaflet-container { font-size: 1rem; }
+            </style>
+
+            <style>html, body {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+            }
+            </style>
+
+            <style>#map {
+                position:absolute;
+                top:0;
+                bottom:0;
+                right:0;
+                left:0;
+                }
+            </style>
+
+            <script>
+                L_NO_TOUCH = false;
+                L_DISABLE_3D = false;
+            </script>
+
+        
+    <script src="https://cdn.jsdelivr.net/gh/ljagis/leaflet-measure@2.1.7/dist/leaflet-measure.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ljagis/leaflet-measure@2.1.7/dist/leaflet-measure.min.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-locatecontrol/0.66.2/L.Control.Locate.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-locatecontrol/0.66.2/L.Control.Locate.min.css"/>
+</head>
+<body>
+    
+    
+<div style="position: fixed; bottom: 50px; left: 50px; width:150px; height:110px; 
+background:white; border:2px solid grey; z-index:9999; padding:10px; border-radius:8px;">
+<b>Legend</b><br>
+<img src="https://maps.google.com/mapfiles/ms/icons/green-dot.png" width="20"> Completed<br>
+<img src="https://maps.google.com/mapfiles/ms/icons/orange-dot.png" width="20"> In Progress<br>
+<img src="https://maps.google.com/mapfiles/ms/icons/red-dot.png" width="20"> Cancelled
+</div>
+    
+            <div class="folium-map" id="map_3f4f2dc1658f6c30333d9b6fe8e9671a" ></div>
+        
+</body>
+<script>
+    
+    
+            var map_3f4f2dc1658f6c30333d9b6fe8e9671a = L.map(
+                "map_3f4f2dc1658f6c30333d9b6fe8e9671a",
+                {
+                    center: [31.5497, 74.3436],
+                    crs: L.CRS.EPSG3857,
+                    ...{
+  "zoom": 7,
+  "zoomControl": true,
+  "preferCanvas": false,
+}
+
+                }
+            );
+
+            
+
+        
+    
+            var tile_layer_23b1e5c463425b2e24d13ce9e05a3229 = L.tileLayer(
+                "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                {
+  "minZoom": 0,
+  "maxZoom": 19,
+  "maxNativeZoom": 19,
+  "noWrap": false,
+  "attribution": "\u0026copy; \u003ca href=\"https://www.openstreetmap.org/copyright\"\u003eOpenStreetMap\u003c/a\u003e contributors",
+  "subdomains": "abc",
+  "detectRetina": false,
+  "tms": false,
+  "opacity": 1,
+}
+
+            );
+        
+    
+            tile_layer_23b1e5c463425b2e24d13ce9e05a3229.addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+            var marker_46dac73ab5e5ee0218b2ac98d542e4aa = L.marker(
+                [31.6289, 71.089281],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_e6edef8c2962ec053942a5db5e12cc1c = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_fea545bb3b684423bb0991cf1fa19669 = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_149e9bae0c3cee8217bed4ca882ace6a = $(`<div id="html_149e9bae0c3cee8217bed4ca882ace6a" style="width: 100.0%; height: 100.0%;">             <b>Bhakkar</b><br>             Status: In Progress<br>             Contractor: umair<br>             Division: Sargodha<br>             District: Bhakkar<br>             Tehsil: Bhakkar             </div>`)[0];
+                popup_fea545bb3b684423bb0991cf1fa19669.setContent(html_149e9bae0c3cee8217bed4ca882ace6a);
+            
+        
+
+        marker_46dac73ab5e5ee0218b2ac98d542e4aa.bindPopup(popup_fea545bb3b684423bb0991cf1fa19669)
+        ;
+
+        
+    
+    
+                marker_46dac73ab5e5ee0218b2ac98d542e4aa.setIcon(icon_e6edef8c2962ec053942a5db5e12cc1c);
+            
+    
+            var marker_bc6cd999778f4f46e7e2550963b9dfbb = L.marker(
+                [30.738463, 73.820404],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_b678af5ad68fc8b3b40314f74b4354cf = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_bb1fc77b5920dfd4587f412e1e80bcbb = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_d73bdac558eaa401faf503017742bf14 = $(`<div id="html_d73bdac558eaa401faf503017742bf14" style="width: 100.0%; height: 100.0%;">             <b>Depalpur</b><br>             Status: In Progress<br>             Contractor: Shabaz <br>             Division: Sahiwal<br>             District: Okara<br>             Tehsil: Depalpur             </div>`)[0];
+                popup_bb1fc77b5920dfd4587f412e1e80bcbb.setContent(html_d73bdac558eaa401faf503017742bf14);
+            
+        
+
+        marker_bc6cd999778f4f46e7e2550963b9dfbb.bindPopup(popup_bb1fc77b5920dfd4587f412e1e80bcbb)
+        ;
+
+        
+    
+    
+                marker_bc6cd999778f4f46e7e2550963b9dfbb.setIcon(icon_b678af5ad68fc8b3b40314f74b4354cf);
+            
+    
+            var marker_4d5efc813636094ae8f6288dfb57b517 = L.marker(
+                [29.195501, 72.852555],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_a31217d662f1003168c58cdb656a5fd0 = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_140ab3dbe2a6e82f450014ece862e638 = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_4e0dbbe83c414f68a6deb1cdae2fc7b2 = $(`<div id="html_4e0dbbe83c414f68a6deb1cdae2fc7b2" style="width: 100.0%; height: 100.0%;">             <b>Fotabbas</b><br>             Status: In Progress<br>             Contractor: umair<br>             Division: Bahawalpur<br>             District: Bahwalnagar<br>             Tehsil: Fort Abbas             </div>`)[0];
+                popup_140ab3dbe2a6e82f450014ece862e638.setContent(html_4e0dbbe83c414f68a6deb1cdae2fc7b2);
+            
+        
+
+        marker_4d5efc813636094ae8f6288dfb57b517.bindPopup(popup_140ab3dbe2a6e82f450014ece862e638)
+        ;
+
+        
+    
+    
+                marker_4d5efc813636094ae8f6288dfb57b517.setIcon(icon_a31217d662f1003168c58cdb656a5fd0);
+            
+    
+            var marker_47ccf0b73653e3a52150fd76919cd103 = L.marker(
+                [29.6773835, 72.562962],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_b33da78da33eaad8934f99fa7ebdb012 = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_2462458550da122ef65665babd3b7586 = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_a4f1df64874c7eda6b037fb9b7874f3f = $(`<div id="html_a4f1df64874c7eda6b037fb9b7874f3f" style="width: 100.0%; height: 100.0%;">             <b>Hasilpur</b><br>             Status: In Progress<br>             Contractor: wali<br>             Division: Bahawalpur<br>             District: Bahawalpur<br>             Tehsil: Hasilpur             </div>`)[0];
+                popup_2462458550da122ef65665babd3b7586.setContent(html_a4f1df64874c7eda6b037fb9b7874f3f);
+            
+        
+
+        marker_47ccf0b73653e3a52150fd76919cd103.bindPopup(popup_2462458550da122ef65665babd3b7586)
+        ;
+
+        
+    
+    
+                marker_47ccf0b73653e3a52150fd76919cd103.setIcon(icon_b33da78da33eaad8934f99fa7ebdb012);
+            
+    
+            var marker_0c4e37b90af6d68817960ace655e6908 = L.marker(
+                [31.97053, 74.232194],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_f0d2fa97a7cd869194be282872a927f5 = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_6252b3d5b9bf9bfec978eca00076ba1e = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_e5fbe3c5796fcbe9735a4c10c44ae9c9 = $(`<div id="html_e5fbe3c5796fcbe9735a4c10c44ae9c9" style="width: 100.0%; height: 100.0%;">             <b>kamoke</b><br>             Status: In Progress<br>             Contractor: tahir<br>             Division: Gujranwala<br>             District: Gujranwala<br>             Tehsil: Kamoke             </div>`)[0];
+                popup_6252b3d5b9bf9bfec978eca00076ba1e.setContent(html_e5fbe3c5796fcbe9735a4c10c44ae9c9);
+            
+        
+
+        marker_0c4e37b90af6d68817960ace655e6908.bindPopup(popup_6252b3d5b9bf9bfec978eca00076ba1e)
+        ;
+
+        
+    
+    
+                marker_0c4e37b90af6d68817960ace655e6908.setIcon(icon_f0d2fa97a7cd869194be282872a927f5);
+            
+    
+            var marker_b012f38d06819058cbc0ca1c17196d0f = L.marker(
+                [30.525028, 72.700876],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_c63b3753334c7eb384513a3a333ccb5e = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_81105c97a8f78b8f21b1f9afae41dbb4 = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_6ac08d0a29865ae5441cadce15d7fdd5 = $(`<div id="html_6ac08d0a29865ae5441cadce15d7fdd5" style="width: 100.0%; height: 100.0%;">             <b>chichawatni</b><br>             Status: In Progress<br>             Contractor: baba<br>             Division: Sahiwal<br>             District: Sahiwal<br>             Tehsil: Chichawatni             </div>`)[0];
+                popup_81105c97a8f78b8f21b1f9afae41dbb4.setContent(html_6ac08d0a29865ae5441cadce15d7fdd5);
+            
+        
+
+        marker_b012f38d06819058cbc0ca1c17196d0f.bindPopup(popup_81105c97a8f78b8f21b1f9afae41dbb4)
+        ;
+
+        
+    
+    
+                marker_b012f38d06819058cbc0ca1c17196d0f.setIcon(icon_c63b3753334c7eb384513a3a333ccb5e);
+            
+    
+            var marker_3ef6ec23955930b472f726834edc3eb7 = L.marker(
+                [32.28033, 72.277586],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_991827ab01dead5cc2d2eb5d451b55b7 = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/green-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_2b52a9be05b0bde44a631ef3bf44018c = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_0139512f84e40126b5ab620ab047ac8e = $(`<div id="html_0139512f84e40126b5ab620ab047ac8e" style="width: 100.0%; height: 100.0%;">             <b>jaurahbad</b><br>             Status: Completed<br>             Contractor: wali<br>             Division: Sargodha<br>             District: Khushab<br>             Tehsil: Jauharabad             </div>`)[0];
+                popup_2b52a9be05b0bde44a631ef3bf44018c.setContent(html_0139512f84e40126b5ab620ab047ac8e);
+            
+        
+
+        marker_3ef6ec23955930b472f726834edc3eb7.bindPopup(popup_2b52a9be05b0bde44a631ef3bf44018c)
+        ;
+
+        
+    
+    
+                marker_3ef6ec23955930b472f726834edc3eb7.setIcon(icon_991827ab01dead5cc2d2eb5d451b55b7);
+            
+    
+            var marker_e3c05ddc436a27e94acd6f1f0e17a812 = L.marker(
+                [30.812086, 73.446933],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_7696fdec9a45709b6d8e45ee62d2f4ed = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/green-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_685479f1379baf41fd79a160ef938d6f = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_61a2b5c918d2ac20d0a642de99959af9 = $(`<div id="html_61a2b5c918d2ac20d0a642de99959af9" style="width: 100.0%; height: 100.0%;">             <b>okara</b><br>             Status: Completed<br>             Contractor: azan<br>             Division: Sahiwal<br>             District: Okara<br>             Tehsil: Okara             </div>`)[0];
+                popup_685479f1379baf41fd79a160ef938d6f.setContent(html_61a2b5c918d2ac20d0a642de99959af9);
+            
+        
+
+        marker_e3c05ddc436a27e94acd6f1f0e17a812.bindPopup(popup_685479f1379baf41fd79a160ef938d6f)
+        ;
+
+        
+    
+    
+                marker_e3c05ddc436a27e94acd6f1f0e17a812.setIcon(icon_7696fdec9a45709b6d8e45ee62d2f4ed);
+            
+    
+            var marker_7d03862b4de59c3b085060637d8fee6b = L.marker(
+                [30.161114, 71.478452],
+                {
+}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+        
+    
+        var icon_52bf4b1574cbde3b488d2bb338ee3679 = L.icon({
+  "iconUrl": "https://maps.google.com/mapfiles/ms/icons/orange-dot.png",
+  "iconSize": [32, 32],
+});
+        
+    
+        var popup_cb15f23304e18a821284f7af7950a5ec = L.popup({
+  "maxWidth": "100%",
+});
+
+        
+            
+                var html_bf9baa975280c3012a45c838be353d13 = $(`<div id="html_bf9baa975280c3012a45c838be353d13" style="width: 100.0%; height: 100.0%;">             <b>multan</b><br>             Status: In Progress<br>             Contractor: azeem<br>             Division: Multan<br>             District: Multan<br>             Tehsil: Multan City             </div>`)[0];
+                popup_cb15f23304e18a821284f7af7950a5ec.setContent(html_bf9baa975280c3012a45c838be353d13);
+            
+        
+
+        marker_7d03862b4de59c3b085060637d8fee6b.bindPopup(popup_cb15f23304e18a821284f7af7950a5ec)
+        ;
+
+        
+    
+    
+                marker_7d03862b4de59c3b085060637d8fee6b.setIcon(icon_52bf4b1574cbde3b488d2bb338ee3679);
+            
+    
+            var measure_control_1af96a2e5349f5f5d1b14a5960bcb5d2 = new L.Control.Measure(
+                {
+  "position": "topright",
+  "primaryLengthUnit": "kilometers",
+  "secondaryLengthUnit": "meters",
+  "primaryAreaUnit": "sqmeters",
+  "secondaryAreaUnit": "acres",
+});
+            map_3f4f2dc1658f6c30333d9b6fe8e9671a.addControl(measure_control_1af96a2e5349f5f5d1b14a5960bcb5d2);
+
+            // Workaround for using this plugin with Leaflet>=1.8.0
+            // https://github.com/ljagis/leaflet-measure/issues/171
+            L.Control.Measure.include({
+                _setCaptureMarkerIcon: function () {
+                    // disable autopan
+                    this._captureMarker.options.autoPanOnFocus = false;
+                    // default function
+                    this._captureMarker.setIcon(
+                        L.divIcon({
+                            iconSize: this._map.getSize().multiplyBy(2)
+                        })
+                    );
+                },
+            });
+
+        
+    
+            var locate_control_c453f1f5e1016e2c188009420111dc92 = L.control.locate(
+                {}
+            ).addTo(map_3f4f2dc1658f6c30333d9b6fe8e9671a);
+            
+                locate_control_c453f1f5e1016e2c188009420111dc92.start();
+            
+        
+</script>
+</html>

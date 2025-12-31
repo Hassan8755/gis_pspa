@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+  <h2 class="mb-4">Import Excel File</h2>
+
+  <!-- Upload Form -->
+  <form method="POST" enctype="multipart/form-data" onsubmit="return validateFile()">
+    <div class="mb-3">
+      <label for="file" class="form-label">Choose Excel File (.xlsx)</label>
+      <input type="file" class="form-control" id="file" name="file" accept=".xlsx,.xls" required>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Upload & Import</button>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">Back</a>
+  </form>
+
+  <!-- Info Alert -->
+  <div class="alert alert-info mt-3">
+    <strong>Note:</strong> Excel file ka format yeh hona chahiye:
+    <ul>
+      <li><b>name</b>, <b>title</b>, <b>description</b>, <b>code</b></li>
+      <li><b>work_order_date</b>, <b>district</b>, <b>tehsil</b>, <b>na</b>, <b>pp</b>, <b>uc</b></li>
+      <li><b>division</b>, <b>zone</b>, <b>latitude</b>, <b>longitude</b></li>
+      <li><b>contractor</b>, <b>operator_name</b>, <b>operator_contact</b></li>
+      <li><b>elec_ref_no</b>, <b>remarks</b>, <b>status</b>, <b>population_count</b>, <b>plant_type</b>, <b>category</b></li>
+    </ul>
+  </div>
+</div>
+
+<!-- JavaScript Validation -->
+<script>
+function validateFile() {
+  let fileInput = document.getElementById("file");
+  let filePath = fileInput.value;
+  let allowedExtensions = /(\.xlsx|\.xls)$/i;
+
+  if (!allowedExtensions.exec(filePath)) {
+    alert("Please upload only Excel files (.xlsx or .xls)");
+    fileInput.value = "";
+    return false;
+  }
+  return true;
+}
+</script>
+
+{% endblock %}

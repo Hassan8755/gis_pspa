@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container-fluid py-4">
+  <h2 class="mb-4 text-center">📊 Graphical Overview</h2>
+
+  <!-- Filters -->
+  <div class="d-flex flex-wrap justify-content-center gap-3 mb-4">
+    <select id="statusFilter" class="form-select w-auto">
+      <option value="all">All Status</option>
+      <option value="completed">Completed</option>
+      <option value="inprogress">In Progress</option>
+      <option value="cancelled">Cancelled</option>
+    </select>
+
+    <select id="zoneFilter" class="form-select w-auto">
+      <option value="all">All Zones</option>
+      <option value="north">North Zone</option>
+      <option value="center">Center Zone</option>
+      <option value="south">South Zone</option>
+    </select>
+  </div>
+
+  <!-- ✅ Display total projects count -->
+  <div class="text-center mb-4">
+    <h5 class="text-secondary">Total Projects: 
+      <span class="fw-bold text-dark" id="totalProjectsDisplay">{{ total_projects }}</span>
+    </h5>
+  </div>
+
+  <!-- ✅ Zone Sections -->
+  <div class="zone-wrapper mx-auto">
+
+    <!-- North -->
+    <div class="zone-section mb-4">
+      <h5 class="text-center text-success mb-3 fw-bold">North Zone</h5>
+      <div class="d-flex flex-wrap justify-content-center align-items-start gap-3">
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">Completed</small>
+          <canvas id="northCompletedChart" class="chart-box"></canvas>
+        </div>
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">In Progress</small>
+          <canvas id="northInprogressChart" class="chart-box"></canvas>
+        </div>
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">Cancelled</small>
+          <canvas id="northCancelledChart" class="chart-box"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center -->
+    <div class="zone-section mb-4">
+      <h5 class="text-center text-primary mb-3 fw-bold">Center Zone</h5>
+      <div class="d-flex flex-wrap justify-content-center align-items-start gap-3">
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">Completed</small>
+          <canvas id="centerCompletedChart" class="chart-box"></canvas>
+        </div>
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">In Progress</small>
+          <canvas id="centerInprogressChart" class="chart-box"></canvas>
+        </div>
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">Cancelled</small>
+          <canvas id="centerCancelledChart" class="chart-box"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- South -->
+    <div class="zone-section mb-4">
+      <h5 class="text-center text-danger mb-3 fw-bold">South Zone</h5>
+      <div class="d-flex flex-wrap justify-content-center align-items-start gap-3">
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">Completed</small>
+          <canvas id="southCompletedChart" class="chart-box"></canvas>
+        </div>
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">In Progress</small>
+          <canvas id="southInprogressChart" class="chart-box"></canvas>
+        </div>
+        <div class="chart-container text-center">
+          <small class="fw-semibold text-secondary">Cancelled</small>
+          <canvas id="southCancelledChart" class="chart-box"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Punjab Images -->
+  <div class="mt-5 text-center">
+    <h4>Punjab Zones Hierarchy</h4>
+    <img src="{{ url_for('static', filename='images/punjab_zones.png') }}" 
+         alt="Punjab Zones" class="img-fluid rounded shadow mb-4" style="max-width: 600px;">
+    <h4>Punjab Map</h4>
+    <img src="{{ url_for('static', filename='images/punjab_map.png') }}" 
+         alt="Punjab Map" class="img-fluid rounded shadow" style="max-width: 600px;">
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/graphical_dashboard.js') }}"></script>
+<script>
+const totalProjects = {{ total_projects }};  // ✅ from backend
+
+</script>
+
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/graphical_dashboard.css') }}">
+
+{% endblock %}

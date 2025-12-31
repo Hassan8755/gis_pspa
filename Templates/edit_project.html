@@ -1,0 +1,595 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container my-5">
+  <div class="card shadow-lg border-0 rounded-4">
+    <div class="card-header bg-primary text-white rounded-top-4 py-3">
+      <h3 class="mb-0 text-center">🛠️ Edit Project Details</h3>
+    </div>
+    <div class="card-body p-4">
+
+      <form method="POST" enctype="multipart/form-data">
+
+        <!-- ====================== 🏗️ Project Info ====================== -->
+        <h5 class="text-primary mb-3 mt-4 border-bottom pb-2">📋 Project Information</h5>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Project Name</label>
+            <input type="text" name="name" class="form-control" value="{{ project.name }}" required>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Code</label>
+            <input type="text" name="code" class="form-control" value="{{ project.code }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Title</label>
+            <input type="text" name="title" class="form-control" value="{{ project.title }}">
+          </div>
+
+         <div class="col-md-3">
+           <label class="form-label fw-semibold">Category</label>
+           <select name="category" id="categorySelect" class="form-select">
+             <option value="">Select Category</option>
+             <option value="Stand Alone" {% if project.category == "Stand Alone" %}selected{% endif %}>
+               Stand Alone
+             </option>
+             <option value="Cluster" {% if project.category == "Cluster" %}selected{% endif %}>
+               Cluster
+             </option>
+           </select>
+         </div>
+
+
+          
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Work Order Date</label>
+            <input type="date" name="work_order_date" id="workOrderDate" class="form-control" value="{{ project.work_order_date|safe }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Latitude</label>
+            <input type="text" name="latitude" class="form-control" value="{{ project.latitude }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Longitude</label>
+            <input type="text" name="longitude" class="form-control" value="{{ project.longitude }}">
+          </div>
+
+          <!-- ✅ Land Ownership -->
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Land Ownership</label>
+            <select name="land_ownership" id="LandOwnership" class="form-select" required>
+              <option value="">Select Land Ownership</option>
+              <option value="Education" {% if project.land_ownership == "Education" %}selected{% endif %}>Education</option>
+              <option value="Health" {% if project.land_ownership == "Health" %}selected{% endif %}>Health</option>
+              <option value="Police Station" {% if project.land_ownership == "Police Station" %}selected{% endif %}>Police Station</option>
+              <option value="Mosque" {% if project.land_ownership == "Mosque" %}selected{% endif %}>Mosque</option>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Contractor</label>
+            <input type="text" name="contractor" class="form-control" value="{{ project.contractor }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Contractor Contact</label>
+            <input type="text" name="contractor_contact" class="form-control" value="{{ project.contractor_contact }}">
+          </div>
+
+          <!-- ✅ Source -->
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Source</label>
+            <select name="source" id="SourceFilter" class="form-select">
+              <option value="">Select Source</option>
+              <option value="Bore" {% if project.source == "Bore" %}selected{% endif %}>Bore</option>
+              <option value="Canal Water" {% if project.source == "Canal Water" %}selected{% endif %}>Canal Water</option>
+            </select>
+          </div>
+        </div>
+
+        <br>
+        <!-- ====================== 🌍 Location Info ====================== -->
+        <h5 class="text-primary mb-3 mt-2 border-bottom pb-2">📍 Location Information</h5>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Zone</label>
+            <input type="text" name="zone" class="form-control" value="{{ project.zone }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Division</label>
+            <input type="text" name="division" class="form-control" value="{{ project.division }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">District</label>
+            <input type="text" name="district" class="form-control" value="{{ project.district }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Tehsil</label>
+            <input type="text" name="tehsil" class="form-control" value="{{ project.tehsil }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Project/Pakge</label>
+            <input type="text" name="cluster" class="form-control" value="{{ project.cluster }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Sub Project</label>
+            <input type="text" name="sub_project" class="form-control" value="{{ project.sub_project }}">
+          </div>
+         
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Plant Type</label>
+            <input type="text" name="plant_type" class="form-control" value="{{ project.plant_type }}">
+          </div>
+        </div>
+
+        <!-- ====================== ⚙️ Technical Info ====================== -->
+        <h5 class="text-primary mb-3 mt-4 border-bottom pb-2">⚙️ Technical & Operational Info</h5>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Population Count</label>
+            <input type="number" name="population_count" class="form-control" value="{{ project.population_count }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Elec. Ref No</label>
+            <input type="text" name="elec_ref_no" class="form-control" value="{{ project.elec_ref_no }}">
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Solar Availability</label>
+            <select name="solar_availability" class="form-select">
+              <option value="">Select</option>
+              <option value="Yes" {% if project.solar_availability == "Yes" %}selected{% endif %}>Yes</option>
+              <option value="No" {% if project.solar_availability == "No" %}selected{% endif %}>No</option>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Status</label>
+            <select name="status" id="projectStatus" class="form-select">
+              <option value="In Progress" {% if project.status == "In Progress" %}selected{% endif %}>In Progress</option>
+              <option value="Completed" {% if project.status == "Completed" %}selected{% endif %}>Completed</option>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Remarks</label>
+            <textarea name="remarks" class="form-control" rows="1">{{ project.remarks }}</textarea>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Description</label>
+            <textarea name="description" class="form-control" rows="1">{{ project.description }}</textarea>
+          </div>
+
+           <h5 class="text-primary mb-3 mt-4 border-bottom pb-2">🖼️ Project Images (max 3, 1MB each)</h5>
+
+           <!-- 📷 Mobile friendly file input -->
+            <input type="file" 
+               name="images" 
+               id="imagesInput" 
+               class="form-control mb-3" 
+               accept="image/*" 
+               multiple 
+               capture="environment">
+        
+        <!-- Preview selected images -->
+        <ul id="attachmentsPreview" class="list-group mb-3"></ul>
+        
+        <!-- Current project images -->
+        <div class="row" id="existingImages">
+        {% for img in project.attachments_list %}
+          <div class="col-md-3 text-center mb-3 existing-image">
+            <img src="{{ url_for('static', filename='uploads/divisions/' ~ project.division ~ '/' ~ img) }}"
+                 class="img-fluid rounded shadow-sm mb-2" style="height:120px; object-fit:cover;">
+          </div>
+        {% endfor %}
+        </div>
+
+<script>
+const MAX_IMAGES = 3;
+const MAX_FILE_SIZE = 1 * 1024 * 1024; // 1 MB
+
+let selectedFiles = [];
+const attachmentsInput = document.getElementById('imagesInput');
+const previewList = document.getElementById('attachmentsPreview');
+const existingImagesContainer = document.getElementById('existingImages');
+const form = document.querySelector('form');
+
+// Render preview for selected files
+function renderPreview() {
+    previewList.innerHTML = '';
+    selectedFiles.forEach((file, idx) => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+        const left = document.createElement('div');
+        left.style.display = 'flex';
+        left.style.alignItems = 'center';
+
+        const img = document.createElement('img');
+        img.style.width = '48px';
+        img.style.height = '48px';
+        img.style.objectFit = 'cover';
+        img.style.marginRight = '10px';
+        img.alt = file.name;
+        img.src = URL.createObjectURL(file);
+
+        const name = document.createElement('span');
+        const sizeKB = (file.size / 1024).toFixed(1);
+        name.textContent = `${file.name} (${sizeKB} KB)`;
+
+        left.appendChild(img);
+        left.appendChild(name);
+        li.appendChild(left);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-sm btn-danger';
+        removeBtn.textContent = 'Remove';
+        removeBtn.onclick = () => {
+            URL.revokeObjectURL(img.src);
+            selectedFiles.splice(idx, 1);
+            renderPreview();
+        };
+
+        li.appendChild(removeBtn);
+        previewList.appendChild(li);
+    });
+}
+
+// Handle new image selection
+attachmentsInput.addEventListener('change', function(e) {
+    const newFiles = Array.from(e.target.files);
+
+    // Filter out files > 1MB
+    const validFiles = newFiles.filter(f => {
+        if(f.size > MAX_FILE_SIZE){
+            alert(`⚠️ File "${f.name}" exceeds 1MB and was ignored.`);
+            return false;
+        }
+        return true;
+    });
+
+    // Append valid files, keep max 3
+    selectedFiles = selectedFiles.concat(validFiles).slice(0, MAX_IMAGES);
+
+    if(selectedFiles.length === MAX_IMAGES && validFiles.length > 0){
+        alert(`⚠️ Maximum ${MAX_IMAGES} images allowed. Extra images ignored.`);
+    }
+
+    renderPreview();
+
+    // Hide existing images when adding new ones
+    existingImagesContainer.innerHTML = '';
+});
+
+// Before submit, assign selected files to input
+form.addEventListener('submit', e => {
+    const dataTransfer = new DataTransfer();
+    selectedFiles.forEach(f => dataTransfer.items.add(f));
+    attachmentsInput.files = dataTransfer.files;
+});
+</script>
+
+
+
+        <!-- ====================== 📊 Project Progress ====================== -->
+   <!-- ====================== 📊 Standalone Project Progress ====================== -->
+<div id="standaloneProgress">
+
+  <h5 class="text-primary mb-3 mt-4 border-bottom pb-2">
+    📊 Standalone Project Progress
+  </h5>
+
+  <div class="row g-3">
+
+    <!-- ================= Civil Work ================= -->
+    <div class="col-md-6">
+      <div class="card p-3 h-100 shadow-sm">
+        <h6 class="fw-bold">
+          Civil Work – <span id="civilTotal">0%</span> / 65%
+        </h6>
+
+        {% for i, label, percent in [
+          (1,"Site handed over to contractor",10),
+          (2,"Tubewell Boring",15),
+          (3,"Excavation till plinth level",5),
+          (4,"Brick work till roof",20),
+          (5,"Roof Concreting / Prefab",20),
+          (6,"Plastering and Flooring",10),
+          (7,"Fixtures / Gate / Fan",10),
+          (8,"Finishing / Injection well",10)
+        ] %}
+        <div class="form-check">
+          <input class="form-check-input civilCheck"
+                 type="checkbox"
+                 name="civil_work_{{i}}"
+                 data-percent="{{percent}}"
+                 {% if project['civil_work_' ~ i] %}checked{% endif %}>
+          <label class="form-check-label">
+            {{ i }}. {{ label }} ({{ percent }}%)
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- ================= Electricity ================= -->
+    <div class="col-md-6">
+      <div class="card p-3 h-100 shadow-sm">
+        <h6 class="fw-bold">
+          Electricity – <span id="electricTotal">0%</span> / 5%
+        </h6>
+
+        <div class="form-check">
+          <input class="form-check-input electricCheck"
+                 type="checkbox" name="electricity_1"
+                 data-percent="25"
+                 {% if project.electricity_1 %}checked{% endif %}>
+          <label class="form-check-label">Internal Electrification (25%)</label>
+        </div>
+
+        <div class="form-check">
+          <input class="form-check-input electricCheck"
+                 type="checkbox" name="electricity_2"
+                 data-percent="50"
+                 {% if project.electricity_2 %}checked{% endif %}>
+          <label class="form-check-label">Transformer (50%)</label>
+        </div>
+
+        <div class="form-check">
+          <input class="form-check-input electricCheck"
+                 type="checkbox" name="electricity_3"
+                 data-percent="25"
+                 {% if project.electricity_3 %}checked{% endif %}>
+          <label class="form-check-label">Provision of Meters (25%)</label>
+        </div>
+
+        <hr>
+
+        <!-- Extra -->
+        <div class="d-flex gap-4">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox"
+                   name="fp_installed"
+                   {% if project.fp_installed %}checked{% endif %}>
+            <label class="form-check-label">WFP (20%)</label>
+          </div>
+
+        <!-- Solar (float value, e.g., 5%) -->
+         <div class="form-check">
+             <input class="form-check-input" type="checkbox"
+                    name="solar"
+                    value="5"
+                    {% if project.solar == 5.00 %}checked{% endif %}>
+             <label class="form-check-label">Solar (5%)</label>
+         </div>
+
+
+
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox"
+                   name="commissioned"
+                   {% if project.commissioned %}checked{% endif %}>
+            <label class="form-check-label">Commissioned (5%)</label>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+</div>
+
+
+<!-- ====================== 📊 Cluster Based Project Progress ====================== -->
+
+<div id="clusterProgress" style="display:none;">
+
+  <h6 class="fw-bold text-end">
+    Total Cluster Progress: <span id="clusterTotal">0%</span>
+  </h6>
+
+  <h5 class="text-primary mb-3 border-bottom pb-2">
+    📊 Cluster Based Project Progress
+  </h5>
+
+  {% set cluster_blocks = [
+    ("Construction & Civil Work – 25%", [
+      ("Site handed over",1),("Excavation",1),("Brick work",5),
+      ("Roof",3),("Tubewell",3),("Storage Tank",5),
+      ("Water Treatment",5),("Plastering",1),("Fixtures",1)
+    ]),
+    ("OHR – 35%", [
+      ("Excavation & Preparation",5),
+      ("Foundation",10),
+      ("Structure",10),
+      ("Utilities",5),
+      ("Finishing",5)
+    ]),
+    ("Pipeline – 20%", [
+      ("Excavation",5),
+      ("Pipeline Installation",10),
+      ("Backfilling",5)
+    ]),
+    ("Markaz – 10%", [
+      ("Site Handed Over",1),
+      ("Excavation",1),
+      ("Brick Work",2),
+      ("Tank Installation",1),
+      ("Roof",2),
+      ("Plastering",1),
+      ("Fixtures",1),
+      ("Finishing",1)
+    ]),
+    ("Electrical – 5%", [
+      ("Internal Electrification",1.25),
+      ("Transformer",2.5),
+      ("Meters",1.25)
+    ]),
+    ("Testing & Commissioning – 5%", [
+      ("Testing & Commissioning Completed",5)
+    ])
+  ] %}
+
+  {% for title, items in cluster_blocks %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header bg-warning fw-bold">
+      {{ title }}
+    </div>
+    <div class="card-body">
+      {% for label, percent in items %}
+      <div class="form-check">
+        {% set name_prefix = '' %}
+        {% if 'Civil' in title %} {% set name_prefix = 'cluster_civil_' %}
+        {% elif 'OHR' in title %} {% set name_prefix = 'cluster_ohr_' %}
+        {% elif 'Pipeline' in title %} {% set name_prefix = 'cluster_pipeline_' %}
+        {% elif 'Electrical' in title %} {% set name_prefix = 'cluster_electricity_' %}
+        {% elif 'Markaz' in title %} {% set name_prefix = 'cluster_markaz_' %}
+        {% elif 'Commissioning' in title %} {% set name_prefix = 'cluster_commissioning' %} {# only one #}
+        {% endif %}
+
+        <input class="form-check-input clusterCheck"
+               type="checkbox"
+               name="{{ name_prefix }}{% if 'Commissioning' not in title %}{{ loop.index }}{% endif %}"
+               data-percent="{{ percent }}"
+               {% if project[name_prefix ~ (loop.index if 'Commissioning' not in title else '')] %}checked{% endif %}>
+        <label class="form-check-label">{{ label }} ({{ percent }}%)</label>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+</div>
+
+
+
+</div>
+
+
+
+
+        <!-- ====================== 🔘 Buttons ====================== -->
+        <div class="text-center mt-5">
+          <button type="submit" id="saveBtn" class="btn btn-success px-4 shadow-sm">💾 Save Changes</button>
+          <button type="button" id="markCompleted" class="btn btn-primary px-4 ms-2 shadow-sm">✅ Mark as Completed</button>
+          <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary px-4 ms-2 shadow-sm">↩️ Cancel</a>
+        </div>
+
+        <div class="col-md-3 mt-3">
+          <label class="form-label fw-semibold">Extend Duration</label>
+          <select name="extend_duration" id="extendDuration" class="form-select">
+            <option value="">-- Select if you want to extend --</option>
+            <option value="1">Extend by 1 Month</option>
+          </select>
+          <small class="text-muted">You can only extend duration once (max 1 month).</small>
+        </div>
+
+        <p id="editWarning" class="text-danger text-center mt-3 fw-semibold" style="display:none;">
+          ⚠️ Editing time expired (1 month duration over).
+        </p>
+
+      </form>
+    </div>
+  </div>
+</div>
+<!-- ✅ Script -->
+<script src="{{ url_for('static', filename='js/edit_project.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+
+    const checkboxes = [
+        {id: 'fpInstalled', percent: 20, displayId: 'fpPercentage'},
+        {id: 'solarAvailable', percent: 5, displayId: 'solarPercentage'},
+        {id: 'commissioned', percent: 5, displayId: 'commissionedPercentage'}
+    ];
+
+    checkboxes.forEach(item => {
+        const cb = document.getElementById(item.id);
+        const display = document.getElementById(item.displayId);
+
+        if(cb && display) {
+            // Initial update
+            display.textContent = cb.checked ? item.percent + "%" : "0%";
+
+            // On change
+            cb.addEventListener('change', () => {
+                display.textContent = cb.checked ? item.percent + "%" : "0%";
+            });
+        }
+    });
+
+});
+
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const categoryInput = document.getElementById("categorySelect");
+    const standaloneDiv = document.getElementById("standaloneProgress");
+    const clusterDiv = document.getElementById("clusterProgress");
+    const clusterTotalDisplay = document.getElementById("clusterTotal");
+
+    if (!categoryInput || !standaloneDiv || !clusterDiv || !clusterTotalDisplay) return;
+
+    function updateClusterTotal() {
+        let total = 0;
+        const clusterChecks = clusterDiv.querySelectorAll(".clusterCheck");
+        clusterChecks.forEach(cb => {
+            if (cb.checked) total += parseFloat(cb.dataset.percent) || 0;
+        });
+        clusterTotalDisplay.textContent = total.toFixed(2) + "%";
+    }
+
+    function toggleProgress() {
+        const category = categoryInput.value.trim().toLowerCase();
+
+        if (category === "cluster") {
+            clusterDiv.style.display = "block";
+            standaloneDiv.style.display = "none";
+
+            // Attach event listeners to cluster checkboxes
+            const clusterChecks = clusterDiv.querySelectorAll(".clusterCheck");
+            clusterChecks.forEach(cb => cb.addEventListener("change", updateClusterTotal));
+
+            // Initial calculation
+            updateClusterTotal();
+
+        } else if (category === "stand alone") {
+            standaloneDiv.style.display = "block";
+            clusterDiv.style.display = "none";
+        } else {
+            // default safety
+            standaloneDiv.style.display = "block";
+            clusterDiv.style.display = "none";
+        }
+    }
+
+    // Run on page load
+    toggleProgress();
+
+    // Run whenever category changes
+    categoryInput.addEventListener("change", toggleProgress);
+
+});
+</script>
+
+
+
+
+
+
+
+{% endblock %}

@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4" style="background-color:#f8f9fc; min-height:100vh;">
+
+  <!-- ===================== HEADER ===================== -->
+  <div class="text-center mb-5">
+    <h2 class="fw-bold text-primary mb-2"><i class="fa-solid fa-chart-line me-2"></i>Projects Dashboard</h2>
+    <hr class="w-25 mx-auto" style="border-top:2px solid #0d6efd;">
+  </div>
+
+  <!-- ===================== ZONE WISE SUMMARY ===================== -->
+  <div class="mb-5">
+    <h4 class="fw-semibold text-secondary mb-3"><i class="fa-solid fa-layer-group me-2"></i>Zone Wise Summary</h4>
+    <div class="table-responsive shadow-sm rounded">
+      <table class="table table-bordered table-hover align-middle text-center mb-0">
+        <thead class="table-primary">
+          <tr>
+            <th>Zone</th>
+            <th>Total</th>
+            <th>Completed Civil Work</th>
+            <th>PP Installed</th>
+            <th>Commissioned</th>
+            <th>Non-Commissioned</th>
+            <th>Electricity Connection</th>
+            <th>Served Population</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in zone_summary %}
+          <tr>
+            <td class="fw-bold">{{ row.zone }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.completed }}</td>
+            <td>{{ row.installed }}</td>
+            <td>{{ row.commissioned }}</td>
+            <td>{{ row.non_commissioned }}</td>
+            <td>{{ row.elec }}</td>
+            <td>{{ row.served }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===================== FUNDED PROJECTS ===================== -->
+  <div class="mb-5">
+    <h4 class="fw-semibold text-secondary mb-3"><i class="fa-solid fa-hand-holding-dollar me-2"></i>Funded Projects (Zone Wise)</h4>
+    <div class="table-responsive shadow-sm rounded">
+      <table class="table table-bordered table-hover align-middle text-center mb-0">
+        <thead class="table-success">
+          <tr>
+            <th>Zone</th>
+            <th>Funded Projects</th>
+            <th>Completed Civil Work</th>
+            <th>PP Installed</th>
+            <th>Commissioned</th>
+            <th>Non-Commissioned</th>
+            <th>Electricity Connection</th>
+            <th>Served Population</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in funded_projects %}
+          <tr>
+            <td class="fw-bold">{{ row.zone }}</td>
+            <td>{{ row.funded_projects }}</td>
+            <td>{{ row.completed_civil_work }}</td>
+            <td>{{ row.pp_installed }}</td>
+            <td>{{ row.commissioned }}</td>
+            <td>{{ row.non_commissioned }}</td>
+            <td>{{ row.electricity_connection }}</td>
+            <td>{{ row.served_population }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===================== REHABILITATED PROJECTS ===================== -->
+  <div class="mb-5">
+    <h4 class="fw-semibold text-secondary mb-3"><i class="fa-solid fa-screwdriver-wrench me-2"></i>Rehabilitated Projects</h4>
+    <div class="table-responsive shadow-sm rounded">
+      <table class="table table-bordered table-hover align-middle text-center mb-0">
+        <thead class="table-warning">
+          <tr>
+            <th>Rehabilitated Projects</th>
+            <th>Completed Civil Work</th>
+            <th>PP Installed</th>
+            <th>Commissioned</th>
+            <th>Non-Commissioned</th>
+            <th>Electricity Connection</th>
+            <th>Served Population</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rehabilitated_projects %}
+          <tr>
+            <td class="fw-bold">{{ row.rehabilitated_projects }}</td>
+            <td>{{ row.completed_civil_work }}</td>
+            <td>{{ row.pp_installed }}</td>
+            <td>{{ row.commissioned }}</td>
+            <td>{{ row.non_commissioned }}</td>
+            <td>{{ row.electricity_connection }}</td>
+            <td>{{ row.served_population }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===================== OTHER SUMMARIES (CARDS) ===================== -->
+  <h4 class="fw-semibold text-secondary mb-4"><i class="fa-solid fa-database me-2"></i>Other Summaries</h4>
+
+  <div class="row g-4">
+    <!-- Plant types -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-info text-white">
+        <div class="card-body">
+          <h5 class="card-title">Plant Types</h5>
+          <ul class="list-unstyled small">
+            {% for row in district_summary %}
+            <li>{{ row.district }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- District Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-primary text-white">
+        <div class="card-body">
+          <h5 class="card-title">District Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in district_summary %}
+            <li>{{ row.district }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tehsil Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-success text-white">
+        <div class="card-body">
+          <h5 class="card-title">Tehsil Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in tehsil_summary %}
+            <li>{{ row.tehsil }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Division Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-warning text-dark">
+        <div class="card-body">
+          <h5 class="card-title">Division Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in division_summary %}
+            <li>{{ row.division }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-danger text-white">
+        <div class="card-body">
+          <h5 class="card-title">Zone Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in zone_summary %}
+            <li>{{ row.zone }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- PP Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-secondary text-white">
+        <div class="card-body">
+          <h5 class="card-title">PP Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in pp_summary %}
+            <li>{{ row.pp }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-dark text-white">
+        <div class="card-body">
+          <h5 class="card-title">Category Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in category_summary %}
+            <li>{{ row.category }}: {{ row.total }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contractor Wise -->
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="card shadow-sm h-100 bg-primary text-white">
+        <div class="card-body">
+          <h5 class="card-title">Contractor Wise</h5>
+          <ul class="list-unstyled small">
+            {% for row in contractor_summary %}
+            <li>{{ row.contractor }} – {{ row.total }} Projects</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

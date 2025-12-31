@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-3">
+
+  <!-- Notifications / Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mt-2">
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            <i class="bi bi-bell-fill"></i> {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- Header + Reset Filters + Bulk Delete -->
+  <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm mb-4" 
+       style="background: linear-gradient(90deg, #007bff, #0056b3); color: white;">
+    <h3 class="mb-0"><i class="bi bi-table"></i> Project Details</h3>
+    
+    <div class="d-flex gap-2">
+      <!-- Reset Filters Button -->
+      <a href="{{ url_for('project_summary_table') }}" class="btn btn-warning btn-sm">
+        <i class="bi bi-arrow-clockwise"></i> Reset Filters
+      </a>
+      
+      <button id="bulkDeleteBtn" class="btn btn-danger btn-sm">
+        <i class="bi bi-trash"></i> Delete Selected
+      </button>
+    </div>
+  </div>
+
+  <!-- Debug Info -->
+  <div class="alert alert-info d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <strong>Showing {{ projects|length }} projects</strong> | 
+      Page {{ page }} of {{ total_pages }} |
+      {% set active_filters = [] %}
+      {% for key in ['name', 'zone', 'division', 'district', 'tehsil', 'category', 'plant', 'status'] %}
+        {% if request.args.get(key) %}
+          {% set _ = active_filters.append(key ~ ': ' ~ request.args.get(key)) %}
+        {% endif %}
+      {% endfor %}
+      {% if active_filters %}Filters: {{ active_filters|join(' | ') }}{% endif %}
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-responsive shadow-sm rounded">
+    <form method="get" id="filterForm">
+      <table class="table table-bordered table-hover table-striped align-middle text-center mb-0" id="projectTable">
+        <thead class="table-primary text-dark">
+          <tr>
+            <th><input type="checkbox" id="selectAll"></th>
+            <th>Sr.#</th>
+            <th>Action</th>
+            <th>Site Name</th>
+            <th>Zone</th>
+            <th>Division</th>
+            <th>District</th>
+            <th>Tehsil</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Code</th>
+            <th>Category</th>
+            <th>Plant Type</th>
+            <th>Population Count</th>
+            <th>Attachment</th>
+            <th>Status</th>
+            <th>Updated At</th>
+            <th>Validated At</th>
+          </tr>
+
+          <!-- 🔹 Corrected Server-side Filter Row -->
+          <tr class="bg-light">
+            <th></th>
+            <th></th>
+            <th></th>
+            
+            <!-- Site Name -->
+            <th>
+              <input type="text" name="name" class="form-control form-control-sm" 
+                     placeholder="Search Name" 
+                     value="{{ request.args.get('name', '') }}" 
+                     onchange="this.form.submit()">
+            </th>
+
+            <!-- Zone -->
+            <th>
+              <select name="zone" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Zones</option>
+                {% for z in zones %}
+                  <option value="{{ z }}" {% if request.args.get('zone') == z %}selected{% endif %}>{{ z }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <!-- Division -->
+            <th>
+              <select name="division" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Divisions</option>
+                {% for div in divisions %}
+                  <option value="{{ div }}" {% if request.args.get('division') == div %}selected{% endif %}>{{ div }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <!-- District -->
+            <th>
+              <select name="district" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Districts</option>
+                {% for d in districts %}
+                  <option value="{{ d }}" {% if request.args.get('district') == d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <!-- Tehsil -->
+            <th>
+              <select name="tehsil" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Tehsils</option>
+                {% for t in tehsils %}
+                  <option value="{{ t }}" {% if request.args.get('tehsil') == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <!-- Latitude -->
+            <th>
+              <input type="text" name="latitude" class="form-control form-control-sm" 
+                     value="{{ request.args.get('latitude', '') }}" 
+                     placeholder="Latitude" 
+                     onchange="this.form.submit()">
+            </th>
+
+            <!-- Longitude -->
+            <th>
+              <input type="text" name="longitude" class="form-control form-control-sm" 
+                     value="{{ request.args.get('longitude', '') }}" 
+                     placeholder="Longitude" 
+                     onchange="this.form.submit()">
+            </th>
+
+            <!-- Code -->
+            <th>
+              <input type="text" name="code" class="form-control form-control-sm" 
+                     value="{{ request.args.get('code', '') }}" 
+                     placeholder="Search Code" 
+                     onchange="this.form.submit()">
+            </th>
+
+            <!-- Category -->
+            <th>
+              <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Categories</option>
+                {% for c in categories %}
+                  <option value="{{ c }}" {% if request.args.get('category') == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <!-- Plant Type -->
+            <th>
+              <select name="plant" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Plant Types</option>
+                {% for p in plants %}
+                  <option value="{{ p }}" {% if request.args.get('plant') == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <!-- Population Count -->
+            <th>
+              <input type="text" name="population" class="form-control form-control-sm" 
+                     value="{{ request.args.get('population', '') }}" 
+                     placeholder="Population" 
+                     onchange="this.form.submit()">
+            </th>
+
+            <th></th> <!-- Attachment (no filter) -->
+
+            <!-- Status -->
+            <th>
+              <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Status</option>
+                {% for s in statuses %}
+                  <option value="{{ s }}" {% if request.args.get('status') == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </th>
+
+            <th>
+              <input type="text" name="updated_at" class="form-control form-control-sm" 
+                     value="{{ request.args.get('updated_at', '') }}" 
+                     placeholder="Updated At" 
+                     onchange="this.form.submit()">
+            </th>
+
+            <th>
+              <input type="text" name="validated_at" class="form-control form-control-sm" 
+                     value="{{ request.args.get('validated_at', '') }}" 
+                     placeholder="Validated At" 
+                     onchange="this.form.submit()">
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for project in projects %}
+          <tr>
+            <td><input type="checkbox" class="rowCheckbox" value="{{ project.id }}"></td>
+            <td>{{ loop.index + offset }}</td>
+            <td class="d-flex justify-content-center gap-2">
+              <a href="{{ url_for('edit_project', id=project.id) }}" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-pencil-alt"></i>
+              </a>
+              <a href="{{ url_for('project_detail', id=project.id) }}" class="btn btn-sm btn-outline-success">
+                <i class="fas fa-eye"></i>
+              </a>
+            </td>
+            <td>{{ project.name }}</td>
+            <td>{{ project.zone }}</td>
+            <td>{{ project.division }}</td>
+            <td>{{ project.district }}</td>
+            <td>{{ project.tehsil }}</td>
+            <td>{{ project.latitude }}</td>
+            <td>{{ project.longitude }}</td>
+            <td>{{ project.code }}</td>
+            <td>{{ project.category }}</td>
+            <td>{{ project.plant_type }}</td>
+            <td>{{ project.population_count }}</td>
+            <td>
+              {% if project.attachments_list and project.attachments_list|length > 0 %}
+                {% for file in project.attachments_list %}
+                  <a href="{{ url_for('static', filename='uploads/divisions/' ~ project.division ~ '/' ~ file) }}" target="_blank">
+                    {{ file }}
+                  </a><br>
+                {% endfor %}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge 
+                {% if project.status == 'Completed' %}bg-success
+                {% elif project.status == 'In Progress' %}bg-warning text-dark
+                {% elif project.status == 'Pending' %}bg-secondary
+                {% else %}bg-secondary{% endif %}">
+                {{ project.status }}
+              </span>
+            </td>
+            <td>{{ project.updated_at.strftime('%Y-%m-%d %H:%M:%S') if project.updated_at else '-' }}</td>
+            <td>{{ project.validated_at.strftime('%Y-%m-%d %H:%M:%S') if project.validated_at else '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </form>
+  </div>
+
+  <!-- Pagination -->
+  <nav aria-label="Page navigation" class="mt-3">
+    <ul class="pagination justify-content-center">
+      {% set args = request.args.to_dict() %}
+      
+      <!-- Home -->
+      {% set args_home = args.copy() %}
+      {% set _ = args_home.update({'page': 1}) %}
+      <li class="page-item {% if page == 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('project_summary_table', **args_home) }}">Home</a>
+      </li>
+
+      <!-- Previous -->
+      {% set args_prev = args.copy() %}
+      {% set _ = args_prev.update({'page': page-1}) %}
+      <li class="page-item {% if page == 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('project_summary_table', **args_prev) }}">Previous</a>
+      </li>
+
+      <!-- Page Numbers -->
+      {% set start_page = [1, page-2]|max %}
+      {% set end_page = [total_pages, page+2]|min %}
+      
+      {% if start_page > 1 %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+
+      {% for p in range(start_page, end_page+1) %}
+        {% set args_p = args.copy() %}
+        {% set _ = args_p.update({'page': p}) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('project_summary_table', **args_p) }}">{{ p }}</a>
+        </li>
+      {% endfor %}
+
+      {% if end_page < total_pages %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+
+      <!-- Next -->
+      {% set args_next = args.copy() %}
+      {% set _ = args_next.update({'page': page+1}) %}
+      <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('project_summary_table', **args_next) }}">Next</a>
+      </li>
+
+      <!-- Last -->
+      {% set args_last = args.copy() %}
+      {% set _ = args_last.update({'page': total_pages}) %}
+      <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('project_summary_table', **args_last) }}">Last</a>
+      </li>
+    </ul>
+  </nav>
+
+</div>
+
+<!-- JavaScript -->
+
+<script>
+// ✅ Table Filtering (Fixed with Status Filter) code start
+document.addEventListener("DOMContentLoaded", function () {
+  const table = document.getElementById("projectTable");
+  const rows = table.querySelectorAll("tbody tr");
+  const filters = document.querySelectorAll(".filter-input, .filter-select");
+
+  function filterTable() {
+    rows.forEach(row => {
+      let show = true;
+      let cells = row.getElementsByTagName("td");
+
+      const nameFilter = filters[0].value.toLowerCase();
+      const zoneFilter = filters[1].value;
+      const divisionFilter = filters[2].value;
+      const districtFilter = filters[3].value;
+      const tehsilFilter = filters[4].value;
+      const latFilter = filters[5].value.toLowerCase();
+      const longFilter = filters[6].value.toLowerCase();
+      const codeFilter = filters[7].value.toLowerCase();
+      const categoryFilter = filters[8].value;
+      const plantFilter = filters[9].value;
+      const popFilter = filters[10].value.toLowerCase();
+      const statusFilter = filters[11].value; // ✅ Added status filter
+
+      if (nameFilter && !cells[4].innerText.toLowerCase().includes(nameFilter)) show = false;
+      if (zoneFilter && cells[5].innerText.trim() !== zoneFilter) show = false;
+      if (divisionFilter && cells[6].innerText.trim() !== divisionFilter) show = false;
+      if (districtFilter && cells[7].innerText.trim() !== districtFilter) show = false;
+      if (tehsilFilter && cells[8].innerText.trim() !== tehsilFilter) show = false;
+      if (latFilter && !cells[9].innerText.toLowerCase().includes(latFilter)) show = false;
+      if (longFilter && !cells[10].innerText.toLowerCase().includes(longFilter)) show = false;
+      if (codeFilter && !cells[11].innerText.toLowerCase().includes(codeFilter)) show = false;
+      if (categoryFilter && cells[12].innerText.trim() !== categoryFilter) show = false;
+      if (plantFilter && cells[13].innerText.trim() !== plantFilter) show = false;
+      if (popFilter && !cells[14].innerText.toLowerCase().includes(popFilter)) show = false;
+
+      // ✅ Status Filter Condition
+      if (statusFilter && cells[16].innerText.trim() !== statusFilter) show = false;
+
+      row.style.display = show ? "" : "none";
+    });
+  }
+
+  filters.forEach(f => f.addEventListener("input", filterTable));
+  filters.forEach(f => f.addEventListener("change", filterTable));
+});
+
+
+
+document.addEventListener("DOMContentLoaded", function () {
+  setTimeout(() => {
+    const alerts = document.querySelectorAll(".alert");
+    alerts.forEach(alert => {
+      const bsAlert = new bootstrap.Alert(alert);
+      bsAlert.close();
+    });
+  }, 5000);
+});
+// ✅ Table Filtering (Fixed with Status Filter) code end
+
+
+// Select All Checkbox
+  document.getElementById("selectAll").addEventListener("change", function() {
+    document.querySelectorAll(".rowCheckbox").forEach(cb => cb.checked = this.checked);
+  });
+
+  // Bulk Delete
+  document.getElementById("bulkDeleteBtn").addEventListener("click", function() {
+    let selected = Array.from(document.querySelectorAll(".rowCheckbox:checked"))
+                        .map(cb => cb.value);
+    
+    if (selected.length === 0) {
+      alert("Please select at least one project to delete.");
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to delete ${selected.length} project(s) permanently?`)) return;
+
+    let form = document.createElement("form");
+    form.method = "POST";
+    form.action = "{{ url_for('bulk_delete_projects') }}";
+
+    selected.forEach(id => {
+      let input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "project_ids";
+      input.value = id;
+      form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
+  });
+
+  // Auto-dismiss alerts
+  setTimeout(() => {
+    document.querySelectorAll(".alert").forEach(alert => {
+      const bsAlert = new bootstrap.Alert(alert);
+      bsAlert.close();
+    });
+  }, 5000);
+
+
+
+</script>
+{% endblock %}

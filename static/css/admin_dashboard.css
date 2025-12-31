@@ -1,0 +1,14 @@
+ /* 🌈 Soft gradient background for mobile feel */
+  body {
+    background: linear-gradient(135deg, #e0f7fa, #f3e5f5);
+    font-family: 'Poppins', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* 🧊 Card styling */
+  .gauge {
+    width: 160px;
+    height: 80px;
+    transform: rotate(0deg);
+  }
+  .card:hover { transform: translateY(-4px); transition: 0.3s ease; }

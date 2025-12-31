@@ -1,0 +1,255 @@
+
+body {
+    font-family: Arial, sans-serif;background: linear-gradient(to right, #f9fbfd, #eef2f7);
+  }
+  
+  .nav-link:hover {
+    background-color: #495057;
+    border-radius: 5px;
+  }
+  
+
+  /* project_dashboard  css */
+  h2 {
+    font-weight: bold;
+    color: #333;
+  }
+  
+  .card {
+    border-radius: 12px;
+    transition: 0.3s;
+  }
+  
+  .card:hover {
+    transform: translateY(-5px);
+  }
+  
+ 
+  .form-container {
+    background: #fff;
+    border-radius: 10px;
+    padding: 25px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  }
+  .form-label {
+    font-weight: 500;
+    font-size: 14px;
+  }
+  textarea {
+    resize: none;
+  }
+
+  .icon-box { background:#0056b3; padding:6px 10px; border-radius:5px; cursor:pointer; color:white; font-size:16px; }
+  .icon-box:hover { background:#004085; }
+  /* thead th { background:white !important; color:black; } */
+  /* Sirf un tables ke liye jahan class "custom-table" ho */
+/* .custom-table thead th {
+  background: white !important;
+  color: cadetblue;
+} */
+
+.custom-tooltip {
+  background: #fff;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px;
+  box-shadow: 0px 3px 6px rgba(0,0,0,0.25);
+}
+.custom-tooltip img {
+  margin-top: 4px;
+  border-radius: 4px;
+}
+
+/* Sidebar adjust for small screens */
+@media (max-width: 992px) {
+  .bg-dark {
+    width: 100%;
+    min-height: auto;
+  }
+}
+
+
+
+.dropdown-menu {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.dropdown-item:hover {
+  background-color: #c5ced3;
+}
+
+.badge {
+  font-size: 0.7rem;
+  padding: 0.35em 0.5em;
+}
+
+
+  /* 🔔 Notification Badge */
+  .notification-badge {
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    font-size: 0.65rem;
+    padding: 3px 6px;
+    border-radius: 50%;
+  }
+
+  .dropdown-menu-notif {
+    width: 280px;
+    max-height: 350px;
+    overflow-y: auto;
+  }
+
+  /* Glow effect for new notifications */
+  .fa-bell.text-danger {
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0% { color: #dc3545; }
+    50% { color: #ff6b6b; }
+    100% { color: #dc3545; }
+  }
+
+  /* 🌟 Unified Theme Color (Header + Sidebar) */
+  :root {
+    --primary-color-start: #002b5c;  /* Deep Royal Blue */
+    --primary-color-end: #004080;    /* Slightly Lighter Blue */
+  }
+
+  /* Sidebar */
+  .bg-dark {
+    background: linear-gradient(180deg, var(--primary-color-start), var(--primary-color-end)) !important;
+    color: white;
+  }
+
+  .bg-dark h4 {
+    color: #ffffff;
+    letter-spacing: 0.5px;
+  }
+
+  /* Sidebar Links */
+  .nav-link {
+    color: #bbdd41 !important;
+    transition: all 0.3s ease;
+  }
+
+  .nav-link:hover {
+    color: #ffffff !important;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding-left: 15px;
+  }
+
+  /* 🌟 Navbar (Header) same color as Sidebar */
+  .navbar {
+    background: linear-gradient(90deg, var(--primary-color-start), var(--primary-color-end)) !important;
+  }
+
+  .navbar-brand {
+    color: #ffffff !important;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .navbar .nav-link,
+  .navbar .text-dark,
+  .navbar .fw-bold {
+    color: #ffffff !important;
+  }
+
+  .navbar .nav-link:hover {
+    color: #ffdd57 !important; /* soft golden hover effect */
+  }
+
+
+
+/* <!--css of dasborad--total populaton  > */
+.card {
+  border-radius: 15px;
+  transition: all 0.3s ease-in-out;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+/* 📊 Table responsiveness */
+.table-responsive {
+  overflow-x: auto;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+}
+
+table thead th {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+table td {
+  font-size: 0.9rem;
+}
+
+/* 🧩 Buttons */
+.btn {
+  border-radius: 8px;
+  font-weight: 600;
+}
+.btn:hover {
+  transform: scale(1.05);
+  transition: 0.3s;
+}
+/* <!--css of dasborad--total populaton  > */
+
+/* 🗺️ Map styling */
+#map {
+  height: 60vh;
+  border-radius: 15px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+/* 📱 Mobile adjustments */
+@media (max-width: 768px) {
+  h2, h4 {
+    font-size: 1.1rem;
+    text-align: center;
+  }
+
+  .card .card-body {
+    padding: 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  .table td, .table th {
+    font-size: 0.75rem;
+  }
+
+  #map {
+    height: 50vh;
+  }
+}
+.circular-chart {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 250px;
+  transform: rotate(-90deg);
+}
+
+.circle-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 3.8;
+}
+
+.circle {
+  fill: none;
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  stroke: #ffffff;
+  transition: stroke-dasharray 1s ease-out;
+}
+
+/* 🗺️ Map styling end */

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+
+  <!-- 🔷 Page Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4 p-3 rounded shadow-sm"
+       style="background: linear-gradient(90deg, #007bff, #0048b3); color: white;">
+    <h3 class="mb-0"><i class="bi bi-hourglass-split"></i> Pending Project Edits</h3>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-light btn-sm">
+      <i class="bi bi-arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
+
+  <!-- ✅ Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- 🧩 Table of Pending Edits -->
+  <div class="card shadow-sm">
+    <div class="card-body">
+      {% if edits %}
+        <div class="table-responsive">
+          <table class="table table-bordered table-striped align-middle text-center">
+            <thead class="table-primary">
+              <tr>
+                <th>#</th>
+                <th>Project ID</th>
+                <th>Editor</th>
+                <th>Submitted On</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for e in edits %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ e.project_id or 'N/A' }}</td>
+                <td>{{ e.editor_name }}</td>
+                <td>{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') if e.created_at else '-' }}</td>
+                <td class="text-center">
+                  <!-- 🟢 View JSON Details (Modal Trigger) -->
+                  <button class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#detailsModal{{ e.id }}">
+                    <i class="bi bi-eye"></i> View
+                  </button>
+
+                  <!-- ✅ Approve Button -->
+                  <button type="button"
+                          class="btn btn-success btn-sm"
+                          onclick="checkRights('approve', {{ e.id }})">
+                    <i class="bi bi-check-circle"></i> Approve
+                  </button>
+
+                  <!-- ❌ Reject Button -->
+                  <button type="button"
+                          class="btn btn-danger btn-sm"
+                          onclick="checkRights('reject', {{ e.id }})">
+                    <i class="bi bi-x-circle"></i> Reject
+                  </button>
+                </td>
+              </tr>
+
+              <!-- 🔍 Modal to show JSON edit details -->
+              <div class="modal fade" id="detailsModal{{ e.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                  <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                      <h5 class="modal-title"><i class="bi bi-file-earmark-text"></i> Edit Details - Project ID {{ e.project_id }}</h5>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                      <pre class="bg-light p-3 rounded">{{ e.change_data | tojson(indent=2) }}</pre>
+                    </div>
+                    <div class="modal-footer">
+                      <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="alert alert-info text-center">
+          <i class="bi bi-info-circle"></i> No pending edits at the moment.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% block scripts %}
+<script>
+  // ✅ Correct session key from Flask login
+  const userRole = "{{ session.get('role', '')|lower }}".trim();
+
+  function checkRights(action, pendingId){
+      if(userRole !== 'admin'){
+          // ❌ Non-admin user alert
+          alert("You are not allowed to approve or reject edits.");
+          return; // stop further action
+      }
+
+      // ✅ Admin users workflow
+      if(action === 'approve'){
+          if(confirm("Are you sure you want to approve this edit?")){
+              window.location.href = `/approve_edit/${pendingId}`;
+          }
+      } else if(action === 'reject'){
+          if(confirm("Are you sure you want to reject this edit?")){
+              window.location.href = `/reject_edit/${pendingId}`;
+          }
+      }
+  }
+
+  // 🔹 Optional: Debug user role
+  // console.log("Current user role:", userRole);
+</script>
+{% endblock %}
+{% endblock %}

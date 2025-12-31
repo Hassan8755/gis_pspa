@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container py-4">
+  <h2 class="text-center mb-4">📊 Task Visualization</h2>
+
+  <canvas id="taskChart"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+async function loadChart() {
+    const res = await fetch("/get_graph_data");
+    const data = await res.json();
+
+    const zones = Object.keys(data);  // north, center, south
+    const completed = zones.map(z => data[z].completed || 0);
+    const inprogress = zones.map(z => data[z].inprogress || 0);
+    const cancelled = zones.map(z => data[z].cancelled || 0);
+
+    new Chart(document.getElementById("taskChart"), {
+        type: "bar",
+        data: {
+            labels: zones,
+            datasets: [
+                { label: "Completed", data: completed, backgroundColor: "#28a745" },
+                { label: "In Progress", data: inprogress, backgroundColor: "#ffc107" },
+                { label: "Cancelled", data: cancelled, backgroundColor: "#dc3545" }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: "top" } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+}
+
+loadChart();
+</script>
+
+{% endblock %}

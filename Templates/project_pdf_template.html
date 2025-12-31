@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>{{ project.name }} - PDF</title>
+<style>
+
+body { font-family: Arial, sans-serif; font-size: 12px; }
+h2 { color: #007bff; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+td, th { border: 1px solid #ccc; padding: 6px; }
+th { background-color: #f0f0f0; }
+</style>
+</head>
+<body>
+   <h2>{{ project.name }} ({{ project.code }})</h2>
+   <table>
+
+<tr>
+    <th>Field</th>
+
+    <th>Value</th>
+</tr>
+{% for col in columns %}
+<tr>
+
+   <td>{{ col }}</td>
+    <td>{{ project[col] if project[col] else '-' }}</td>
+</tr>
+{% endfor %}
+</table>
+</body>
+</html>
