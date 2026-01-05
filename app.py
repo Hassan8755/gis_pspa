@@ -75,40 +75,71 @@ def index():
 
 
 # ---------------- Register User ----------------
-@app.route("/register", methods=["GET", "POST"])
-def register():
-    if request.method == "POST":
-        username = request.form["username"].strip()
-        password = request.form["password"].strip()
-        confirm = request.form["confirm"].strip()
+# @app.route("/register", methods=["GET", "POST"])
+# def register():
+#     if request.method == "POST":
+#         username = request.form["username"].strip()
+#         password = request.form["password"].strip()
+#         confirm = request.form["confirm"].strip()
 
-        if password != confirm:
-            flash("Passwords do not match!", "danger")
-            return render_template("register.html")
+#         if password != confirm:
+#             flash("Passwords do not match!", "danger")
+#             return render_template("register.html")
+
+#         conn = get_db_connection()
+#         cur = conn.cursor(dictionary=True)
+
+#         # Check if username exists
+#         cur.execute("SELECT * FROM users WHERE username=%s", (username,))
+#         existing = cur.fetchone()
+#         if existing:
+#             flash("Username already exists!", "warning")
+#             return render_template("register.html")
+
+#         # Save hashed password
+#         hashed_pass = generate_password_hash(password)
+#         cur.execute("INSERT INTO users (username, password) VALUES (%s, %s)", (username, hashed_pass))
+#         conn.commit()
+#         cur.close()
+#         conn.close()
+
+#         flash("Registration successful! Please login.", "success")
+#         return redirect(url_for("user_login"))
+
+#     return render_template("register.html")
+
+
+@app.route("/add_user", methods=["GET", "POST"])
+def add_user_page():
+    # ✅ Only admin
+    if session.get("user_role") != "admin":
+        flash("Unauthorized access!", "danger")
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        username = request.form.get("username").strip()
+        password = request.form.get("password").strip()
+
+        if not username or not password:
+            flash("Username and password required!", "danger")
+            return render_template("add_user.html")
+
+        hashed_pass = generate_password_hash(password)
 
         conn = get_db_connection()
-        cur = conn.cursor(dictionary=True)
-
-        # Check if username exists
-        cur.execute("SELECT * FROM users WHERE username=%s", (username,))
-        existing = cur.fetchone()
-        if existing:
-            flash("Username already exists!", "warning")
-            return render_template("register.html")
-
-        # Save hashed password
-        hashed_pass = generate_password_hash(password)
-        cur.execute("INSERT INTO users (username, password) VALUES (%s, %s)", (username, hashed_pass))
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO users (username, password, role) VALUES (%s, %s, 'user')",
+            (username, hashed_pass)
+        )
         conn.commit()
         cur.close()
         conn.close()
 
-        flash("Registration successful! Please login.", "success")
-        return redirect(url_for("user_login"))
+        flash("User added successfully!", "success")
+        return redirect(url_for("admin_dashboard"))
 
-    return render_template("register.html")
-
-
+    return render_template("add_user.html")
 
 
 # ---------------------- USER LOGIN ----------------------
@@ -388,6 +419,190 @@ def director_login():
 
 # ---------------- Common  admin or user Dashboard----------------
 
+# @app.route("/admin_dashboard")
+# def admin_dashboard():
+#     global ACTIVE_ADMIN_SESSION
+
+#     # ------------------ Login Check ------------------
+#     user_role = session.get("user_role")
+#     if not user_role:
+#         flash("Please login first!", "warning")
+#         return redirect(url_for("index"))
+
+#     if user_role == "user":
+#         return redirect(url_for("add_project_summary"))
+
+#     if user_role == "admin":
+#         if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+#             session.clear()
+#             flash("Admin session expired or active elsewhere!", "danger")
+#             return redirect(url_for("admin_login"))
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     try:
+#         # ------------------ Project Counts ------------------
+#         def get_count(q):
+#             cur.execute(q)
+#             return cur.fetchone().get("total", 0)
+
+#         completed_projects = get_count(
+#             "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))='completed'"
+#         )
+#         inprogress_projects = get_count(
+#             "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))='in progress'"
+#         )
+#         drop_projects = get_count("SELECT COUNT(*) AS total FROM drop_projects")
+#         onhold_projects = get_count("SELECT COUNT(*) AS total FROM onhold_projects")
+#         cancelled_projects = get_count("SELECT COUNT(*) AS total FROM cancelled_projects")
+#         total_projects = completed_projects + inprogress_projects + drop_projects + onhold_projects
+
+#         cur.execute("SELECT * FROM cancelled_projects ORDER BY deleted_at DESC")
+#         cancelled_list = cur.fetchall() or []
+
+#         # ------------------ Project List ------------------
+#         cur.execute("SELECT * FROM project_summary_table")
+#         project_list = cur.fetchall() or []
+
+#         # ------------------ Pending Edits ------------------
+#         cur.execute("SELECT COUNT(*) AS cnt FROM project_edits_pending WHERE status='pending'")
+#         pending_edits_count = cur.fetchone().get("cnt", 0)
+
+#         # ------------------ Commissioned ------------------
+#         cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned=1")
+#         commissioned_total = cur.fetchone().get("commissioned_total", 0)
+#         total_population = commissioned_total * 5500
+
+#         # ------------------ Helper to safely convert DB values ------------------
+#         def to_float(v):
+#             try:
+#                 return float(v)
+#             except:
+#                 return 0.0
+
+#         # ------------------ Milestone Calculation ------------------
+#         milestone_standalone = {
+#             "Civil Work": 0.0,
+#             "Electricity": 0.0,
+#             "FP Installed": 0.0,
+#             "Solar": 0.0,
+#             "Commissioned": 0.0
+#         }
+#         milestone_cluster = {
+#             "Civil Work": 0.0,
+#             "OHR": 0.0,
+#             "Pipeline": 0.0,
+#             "Markaz": 0.0,
+#             "Electricity": 0.0,
+#             "FP Installed": 0.0,
+#             "Solar": 0.0,
+#             "Commissioned": 0.0
+#         }
+
+#         standalone_sites = 0
+#         cluster_sites = 0
+
+#         # ------------------ Sum actual values ------------------
+#         for p in project_list:
+#             if p.get("category") == "Stand Alone":
+#                 standalone_sites += 1
+#                 # Civil Work sum of 8 columns
+#                 milestone_standalone["Civil Work"] += sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9))
+#                 # Electricity sum of 3 columns
+#                 milestone_standalone["Electricity"] += sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4))
+#                 # FP Installed, Solar, Commissioned
+#                 milestone_standalone["FP Installed"] += to_float(p.get("fp_installed"))
+#                 milestone_standalone["Solar"] += to_float(p.get("solar"))
+#                 milestone_standalone["Commissioned"] += to_float(p.get("commissioned"))
+
+#             elif p.get("category") == "Cluster":
+#                 cluster_sites += 1
+#                 # Cluster Civil Work sum
+#                 milestone_cluster["Civil Work"] += sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10))
+#                 # OHR
+#                 milestone_cluster["OHR"] += sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6))
+#                 # Pipeline
+#                 milestone_cluster["Pipeline"] += sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4))
+#                 # Markaz
+#                 milestone_cluster["Markaz"] += sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9))
+#                 # Electricity
+#                 milestone_cluster["Electricity"] += sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4))
+#                 # FP Installed, Solar, Commissioned
+#                 milestone_cluster["FP Installed"] += to_float(p.get("fp_installed"))
+#                 milestone_cluster["Solar"] += to_float(p.get("solar_availability"))
+#                 milestone_cluster["Commissioned"] += to_float(p.get("cluster_commissioning"))
+
+#         # ------------------ Divide by total sites for per-site average ------------------
+#         if standalone_sites > 0:
+#             for k in milestone_standalone:
+#                 milestone_standalone[k] = round(milestone_standalone[k] / standalone_sites, 2)
+
+#         if cluster_sites > 0:
+#             for k in milestone_cluster:
+#                 milestone_cluster[k] = round(milestone_cluster[k] / cluster_sites, 2)
+
+#         # ------------------ Per Project Progress (Standalone Weighted) ------------------
+#         civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
+#         civil_total_percent = 65
+#         electric_weights = [25, 50, 25]
+#         electric_total_percent = 5
+
+#         for p in project_list:
+#             civil_done = sum(to_float(p.get(f"civil_work_{i+1}")) for i in range(8))
+#             civil_percent = civil_done * civil_total_percent / sum(civil_weights)
+#             electric_done = sum(to_float(p.get(f"electricity_{i+1}")) for i in range(3))
+#             electric_percent = electric_done * electric_total_percent / sum(electric_weights)
+#             p["progress_percent"] = round(civil_percent + electric_percent, 1)
+
+#         # ------------------ Overall Progress (UNCHANGED) ------------------
+#         cur.execute("""
+#             SELECT
+#                 SUM(
+#                     IFNULL(fp_installed,0) + IFNULL(solar,0) + IFNULL(commissioned,0) +
+#                     IFNULL(civil_work_1,0)+IFNULL(civil_work_2,0)+IFNULL(civil_work_3,0)+IFNULL(civil_work_4,0)+
+#                     IFNULL(civil_work_5,0)+IFNULL(civil_work_6,0)+IFNULL(civil_work_7,0)+IFNULL(civil_work_8,0)+
+#                     IFNULL(electricity_1,0)+IFNULL(electricity_2,0)+IFNULL(electricity_3,0)+
+#                     IFNULL(cluster_civil_1,0)+IFNULL(cluster_civil_2,0)+IFNULL(cluster_civil_3,0)+IFNULL(cluster_civil_4,0)+
+#                     IFNULL(cluster_civil_5,0)+IFNULL(cluster_civil_6,0)+IFNULL(cluster_civil_7,0)+IFNULL(cluster_civil_8,0)+IFNULL(cluster_civil_9,0)+
+#                     IFNULL(cluster_ohr_1,0)+IFNULL(cluster_ohr_2,0)+IFNULL(cluster_ohr_3,0)+IFNULL(cluster_ohr_4,0)+IFNULL(cluster_ohr_5,0)+
+#                     IFNULL(cluster_pipeline_1,0)+IFNULL(cluster_pipeline_2,0)+IFNULL(cluster_pipeline_3,0)+
+#                     IFNULL(cluster_markaz_1,0)+IFNULL(cluster_markaz_2,0)+IFNULL(cluster_markaz_3,0)+IFNULL(cluster_markaz_4,0)+
+#                     IFNULL(cluster_markaz_5,0)+IFNULL(cluster_markaz_6,0)+IFNULL(cluster_markaz_7,0)+IFNULL(cluster_markaz_8,0)+
+#                     IFNULL(cluster_electricity_1,0)+IFNULL(cluster_electricity_2,0)+IFNULL(cluster_electricity_3,0)+
+#                     IFNULL(cluster_commissioning,0)
+#                 ) AS grand_total,
+#                 COUNT(*) AS total_sites
+#             FROM project_summary_table
+#         """)
+#         row = cur.fetchone() or {}
+#         overall_progress = round(row["grand_total"] / row["total_sites"], 2) if row["total_sites"] else 0
+
+#     finally:
+#         cur.close()
+#         conn.close()
+
+#     # ------------------ Render Template ------------------
+#     return render_template(
+#         "admin_dashboard.html",
+#         total_projects=total_projects,
+#         completed_projects=completed_projects,
+#         inprogress_projects=inprogress_projects,
+#         drop_projects=drop_projects,
+#         onhold_projects=onhold_projects,
+#         cancelled_projects=cancelled_projects,
+#         cancelled_list=cancelled_list,
+#         pending_edits_count=pending_edits_count,
+#         project_list=project_list,
+#         commissioned_total=commissioned_total,
+#         total_population=total_population,
+#         overall_progress=overall_progress,
+#         milestone_standalone=milestone_standalone,
+#         milestone_cluster=milestone_cluster,
+#         role=user_role,
+#         username=session.get("username")
+#     )
+
 @app.route("/admin_dashboard")
 def admin_dashboard():
     global ACTIVE_ADMIN_SESSION
@@ -399,7 +614,7 @@ def admin_dashboard():
         return redirect(url_for("index"))
 
     if user_role == "user":
-        return redirect(url_for("add_project_summary"))
+        return redirect(url_for("update_project"))
 
     if user_role == "admin":
         if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
@@ -411,22 +626,33 @@ def admin_dashboard():
     cur = conn.cursor(dictionary=True)
 
     try:
-        # ------------------ Project Counts ------------------
-        def get_count(q):
-            cur.execute(q)
+        # ------------------ Helper ------------------
+        def to_float(v):
+            try:
+                return float(v)
+            except:
+                return 0.0
+
+        def get_count_by_status(status):
+            cur.execute(
+                "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))=%s",
+                (status.lower(),)
+            )
             return cur.fetchone().get("total", 0)
 
-        completed_projects = get_count(
-            "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))='completed'"
-        )
-        inprogress_projects = get_count(
-            "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))='in progress'"
-        )
-        drop_projects = get_count("SELECT COUNT(*) AS total FROM drop_projects")
-        onhold_projects = get_count("SELECT COUNT(*) AS total FROM onhold_projects")
-        cancelled_projects = get_count("SELECT COUNT(*) AS total FROM cancelled_projects")
-        total_projects = completed_projects + inprogress_projects + drop_projects + onhold_projects
+        # ------------------ Project Counts ------------------
+        completed_projects = get_count_by_status("completed")
+        inprogress_projects = get_count_by_status("in progress")
+        not_started_projects = get_count_by_status("not started")
+        onhold_projects = get_count_by_status("on hold")
+        drop_projects = get_count_by_status("dropped")
+        cancelled_projects = get_count_by_status("cancelled")
 
+        # Total projects = all projects in table
+        cur.execute("SELECT COUNT(*) AS total FROM project_summary_table")
+        total_projects = cur.fetchone().get("total", 0)
+
+        # ------------------ Cancelled Projects List ------------------
         cur.execute("SELECT * FROM cancelled_projects ORDER BY deleted_at DESC")
         cancelled_list = cur.fetchall() or []
 
@@ -442,13 +668,6 @@ def admin_dashboard():
         cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned=1")
         commissioned_total = cur.fetchone().get("commissioned_total", 0)
         total_population = commissioned_total * 5500
-
-        # ------------------ Helper to safely convert DB values ------------------
-        def to_float(v):
-            try:
-                return float(v)
-            except:
-                return 0.0
 
         # ------------------ Milestone Calculation ------------------
         milestone_standalone = {
@@ -476,31 +695,55 @@ def admin_dashboard():
         for p in project_list:
             if p.get("category") == "Stand Alone":
                 standalone_sites += 1
-                # Civil Work sum of 8 columns
                 milestone_standalone["Civil Work"] += sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9))
-                # Electricity sum of 3 columns
                 milestone_standalone["Electricity"] += sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4))
-                # FP Installed, Solar, Commissioned
                 milestone_standalone["FP Installed"] += to_float(p.get("fp_installed"))
                 milestone_standalone["Solar"] += to_float(p.get("solar"))
                 milestone_standalone["Commissioned"] += to_float(p.get("commissioned"))
 
+                # ------------------ Update Status Automatically ------------------
+                total_progress = (
+                    sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9)) +
+                    sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4)) +
+                    to_float(p.get("fp_installed")) +
+                    to_float(p.get("solar")) +
+                    to_float(p.get("commissioned"))
+                )
+                if total_progress >= 100:
+                    p["status"] = "Completed"
+                elif total_progress > 0:
+                    p["status"] = "In Progress"
+                else:
+                    p["status"] = "Not Started"
+
             elif p.get("category") == "Cluster":
                 cluster_sites += 1
-                # Cluster Civil Work sum
                 milestone_cluster["Civil Work"] += sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10))
-                # OHR
                 milestone_cluster["OHR"] += sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6))
-                # Pipeline
                 milestone_cluster["Pipeline"] += sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4))
-                # Markaz
                 milestone_cluster["Markaz"] += sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9))
-                # Electricity
                 milestone_cluster["Electricity"] += sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4))
-                # FP Installed, Solar, Commissioned
                 milestone_cluster["FP Installed"] += to_float(p.get("fp_installed"))
                 milestone_cluster["Solar"] += to_float(p.get("solar_availability"))
                 milestone_cluster["Commissioned"] += to_float(p.get("cluster_commissioning"))
+
+                # ------------------ Update Status Automatically ------------------
+                total_progress = (
+                    sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10)) +
+                    sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6)) +
+                    sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4)) +
+                    sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9)) +
+                    sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4)) +
+                    to_float(p.get("fp_installed")) +
+                    to_float(p.get("solar_availability")) +
+                    to_float(p.get("cluster_commissioning"))
+                )
+                if total_progress >= 100:
+                    p["status"] = "Completed"
+                elif total_progress > 0:
+                    p["status"] = "In Progress"
+                else:
+                    p["status"] = "Not Started"
 
         # ------------------ Divide by total sites for per-site average ------------------
         if standalone_sites > 0:
@@ -524,7 +767,7 @@ def admin_dashboard():
             electric_percent = electric_done * electric_total_percent / sum(electric_weights)
             p["progress_percent"] = round(civil_percent + electric_percent, 1)
 
-        # ------------------ Overall Progress (UNCHANGED) ------------------
+        # ------------------ Overall Progress ------------------
         cur.execute("""
             SELECT
                 SUM(
@@ -557,8 +800,9 @@ def admin_dashboard():
         total_projects=total_projects,
         completed_projects=completed_projects,
         inprogress_projects=inprogress_projects,
-        drop_projects=drop_projects,
+        not_started_projects=not_started_projects,
         onhold_projects=onhold_projects,
+        drop_projects=drop_projects,
         cancelled_projects=cancelled_projects,
         cancelled_list=cancelled_list,
         pending_edits_count=pending_edits_count,
@@ -1051,7 +1295,6 @@ def safe_int(val):
         return int(val)
     except (TypeError, ValueError):
         return None
-
 @app.route("/edit_project/<int:id>", methods=["GET", "POST"])
 @login_required
 def edit_project(id):
@@ -1059,7 +1302,6 @@ def edit_project(id):
     cursor = conn.cursor(dictionary=True)
 
     try:
-        # ---------------- Load project ----------------
         cursor.execute("SELECT * FROM project_summary_table WHERE id=%s", (id,))
         project = cursor.fetchone()
         if not project:
@@ -1073,165 +1315,281 @@ def edit_project(id):
         if request.method == "POST":
             data_to_update = {}
 
-            # ---------------- Text & Int fields ----------------
-            fields_text = [
-                "name","code","title","cluster","sub_project","description",
-                "plant_type","category","work_order_date","district","tehsil",
-                "division","zone","latitude","longitude","remarks","contractor",
-                "contractor_contact","source","status","land_ownership","solar_availability"
-            ]
+            fields_text = ["name","code","title","cluster","sub_project","description",
+                           "plant_type","category","work_order_date","district","tehsil",
+                           "division","zone","latitude","longitude","remarks","contractor",
+                           "contractor_contact","source","land_ownership","solar_availability"]
             for k in fields_text:
                 data_to_update[k] = request.form.get(k) or None
-
             data_to_update["population_count"] = safe_int(request.form.get("population_count"))
 
-            # =====================================================
-            # ✅ STANDALONE CIVIL WORK CALCULATION
-            # =====================================================
+            # Standalone
             if data_to_update.get("category") == "Stand Alone":
                 TOTAL_CIVIL = 65
                 civil_weights = [10,15,5,20,20,10,10,10]
                 for i in range(1,9):
-                    if request.form.get(f"civil_work_{i}"):
-                        value = (civil_weights[i-1]/100)*TOTAL_CIVIL
-                        data_to_update[f"civil_work_{i}"] = round(value,2)
-                    else:
-                        data_to_update[f"civil_work_{i}"] = 0.00
-
+                    data_to_update[f"civil_work_{i}"] = round((civil_weights[i-1]/100)*TOTAL_CIVIL if request.form.get(f"civil_work_{i}") else 0.0,2)
                 TOTAL_ELECTRIC = 5
                 electric_weights = [25,50,25]
                 for i in range(1,4):
-                    if request.form.get(f"electricity_{i}"):
-                        value = (electric_weights[i-1]/100)*TOTAL_ELECTRIC
-                        data_to_update[f"electricity_{i}"] = round(value,2)
-                    else:
-                        data_to_update[f"electricity_{i}"] = 0.00
-
-                data_to_update["fp_installed"] = 20.00 if request.form.get("fp_installed") else 0.00
+                    data_to_update[f"electricity_{i}"] = round((electric_weights[i-1]/100)*TOTAL_ELECTRIC if request.form.get(f"electricity_{i}") else 0.0,2)
+                data_to_update["fp_installed"] = 20.0 if request.form.get("fp_installed") else 0.0
+                data_to_update["solar"] = float(request.form.get("solar") or 0.0)
                 data_to_update["solar_availability"] = request.form.get("solar_availability") or "No"
-                data_to_update["solar"] = float(request.form.get("solar") or 0.00)  # naya float column
-                data_to_update["commissioned"] = 5.00 if request.form.get("commissioned") else 0.00
-                data_to_update["non_commissioned"] = 0.00
-
-                # Clear cluster fields
+                data_to_update["commissioned"] = 5.0 if request.form.get("commissioned") else 0.0
                 for k in project.keys():
                     if k.startswith("cluster_"):
-                        data_to_update[k] = 0.00
+                        data_to_update[k] = 0.0
 
-            # =====================================================
-            # ✅ CLUSTER BASED CALCULATION
-            # =====================================================
+            # Cluster
             elif data_to_update.get("category") == "Cluster":
-                # ---------------- Construction & Civil Work (90%) ----------------
-                cluster_civil_weights = [1,1,5,3,3,5,5,1,1]
-                CLUSTER_CIVIL_TOTAL = 25
-                for i in range(1,10):
-                    if request.form.get(f"cluster_civil_{i}"):
-                        value = (cluster_civil_weights[i-1]/sum(cluster_civil_weights))*CLUSTER_CIVIL_TOTAL
-                        data_to_update[f"cluster_civil_{i}"] = round(value,2)
-                    else:
-                        data_to_update[f"cluster_civil_{i}"] = 0.00
-
-                # OHR 35%
-                ohr_weights = [5,10,10,5,5]
-                for i in range(1,6):
-                    if request.form.get(f"cluster_ohr_{i}"):
-                        data_to_update[f"cluster_ohr_{i}"] = float(ohr_weights[i-1])
-                    else:
-                        data_to_update[f"cluster_ohr_{i}"] = 0.00
-
-                # Pipeline 20%
-                pipeline_weights = [5,10,5]
-                for i in range(1,4):
-                    if request.form.get(f"cluster_pipeline_{i}"):
-                        data_to_update[f"cluster_pipeline_{i}"] = float(pipeline_weights[i-1])
-                    else:
-                        data_to_update[f"cluster_pipeline_{i}"] = 0.00
-
-                # Markaz 10%
-                markaz_weights = [1,1,2,1,2,1,1,1]
-                for i in range(1,9):
-                    if request.form.get(f"cluster_markaz_{i}"):
-                        data_to_update[f"cluster_markaz_{i}"] = float(markaz_weights[i-1])
-                    else:
-                        data_to_update[f"cluster_markaz_{i}"] = 0.00
-
-                # Electrical 5%
-                electric_weights = [1.25,2.5,1.25]
-                for i in range(1,4):
-                    if request.form.get(f"cluster_electricity_{i}"):
-                        data_to_update[f"cluster_electricity_{i}"] = float(electric_weights[i-1])
-                    else:
-                        data_to_update[f"cluster_electricity_{i}"] = 0.00
-
-                # Testing & Commissioning 5%
-                data_to_update["cluster_commissioning"] = 5.00 if request.form.get("cluster_commissioning") else 0.00
-
-                # Clear standalone fields
+                CLUSTER_FIELDS = {
+                    "cluster_civil_1":1,"cluster_civil_2":1,"cluster_civil_3":5,"cluster_civil_4":3,"cluster_civil_5":3,
+                    "cluster_civil_6":5,"cluster_civil_7":5,"cluster_civil_8":1,"cluster_civil_9":1,
+                    "cluster_ohr_1":5,"cluster_ohr_2":10,"cluster_ohr_3":10,"cluster_ohr_4":5,"cluster_ohr_5":5,
+                    "cluster_pipeline_1":5,"cluster_pipeline_2":10,"cluster_pipeline_3":5,
+                    "cluster_markaz_1":1,"cluster_markaz_2":1,"cluster_markaz_3":2,"cluster_markaz_4":1,
+                    "cluster_markaz_5":2,"cluster_markaz_6":1,"cluster_markaz_7":1,"cluster_markaz_8":1,
+                    "cluster_electricity_1":1.25,"cluster_electricity_2":2.5,"cluster_electricity_3":1.25,
+                    "cluster_commissioning":5
+                }
+                for field, percent in CLUSTER_FIELDS.items():
+                    data_to_update[field] = float(percent) if request.form.get(field) in ["on","1","true"] else 0.0
                 for k in project.keys():
-                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar_availability","commissioned","non_commissioned"]:
-                        data_to_update[k] = 0.00
+                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar_availability","solar","commissioned"]:
+                        data_to_update[k] = 0.0
 
-            # ---------------- Timestamps ----------------
+            # Calculate Status
+            data_to_update["status"] = calculate_project_status(data_to_update)
+
+            # Timestamps
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             data_to_update["updated_at"] = now
             data_to_update["validated_at"] = now
 
-            # ---------------- IMAGE HANDLING ----------------
+            # Handle images (same logic as update)
             uploaded_files = request.files.getlist("images")
             division_name = data_to_update.get("division") or project.get("division")
             upload_folder = os.path.join(app.static_folder,"uploads","divisions",division_name)
             os.makedirs(upload_folder, exist_ok=True)
-
             new_files = []
             has_new_images = any(f.filename for f in uploaded_files)
-
             if has_new_images:
                 for img in existing_images:
                     try: os.remove(os.path.join(upload_folder,img))
                     except: pass
-
                 seq = 1
                 for file in uploaded_files:
                     if not file.filename or len(new_files)>=MAX_IMAGES:
                         continue
                     ext = file.filename.rsplit(".",1)[-1]
                     name = f"{project.get('dis_code','')}_{project.get('tehsil_code','')}_{str(seq).zfill(3)}.{ext}"
+
+                    
                     file.save(os.path.join(upload_folder,name))
                     new_files.append(name)
                     seq += 1
-
                 data_to_update["attachments"] = json.dumps(new_files)
             else:
                 data_to_update["attachments"] = json.dumps(existing_images)
 
-            # ---------------- SAVE TO DB ----------------
-            if user_role == "admin":
-                set_clause = ", ".join([f"{k}=%s" for k in data_to_update])
-                values = list(data_to_update.values()) + [id]
-                cursor.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
-                conn.commit()
-                flash("✅ Project updated successfully.", "success")
-            else:
-                cursor.execute("""
-                    INSERT INTO project_edits_pending
-                    (project_id, editor_user_id, change_data, status)
-                    VALUES (%s,%s,%s,'pending')
-                """,(id,user_id,json.dumps(data_to_update)))
-                conn.commit()
-                flash("✉️ Edit sent for admin approval.", "info")
+            # Save as pending edit
+            cursor.execute("""
+                INSERT INTO project_edits_pending
+                (project_id, editor_user_id, change_data, status)
+                VALUES (%s,%s,%s,'pending')
+            """,(id,user_id,json.dumps(data_to_update)))
+            conn.commit()
+            flash("✉️ Edit sent for admin approval.", "info")
 
             return redirect(url_for("admin_dashboard"))
-
-    except Exception as e:
-        conn.rollback()
-        flash(f"❌ Error: {e}", "danger")
 
     finally:
         cursor.close()
         conn.close()
 
     return render_template("edit_project.html", project=project, user_role=user_role)
+
+# @app.route("/edit_project/<int:id>", methods=["GET", "POST"])
+# @login_required
+# def edit_project(id):
+#     conn = get_db_connection()
+#     cursor = conn.cursor(dictionary=True)
+
+#     try:
+#         # ---------------- Load project ----------------
+#         cursor.execute("SELECT * FROM project_summary_table WHERE id=%s", (id,))
+#         project = cursor.fetchone()
+#         if not project:
+#             flash("⚠️ Project not found.", "warning")
+#             return redirect(url_for("admin_dashboard"))
+
+#         user_role = session.get("user_role", "").lower()
+#         user_id = session.get("user_id")
+#         existing_images = json.loads(project.get("attachments") or "[]")
+
+#         if request.method == "POST":
+#             data_to_update = {}
+
+#             # ---------------- Text & Int fields ----------------
+#             fields_text = [
+#                 "name","code","title","cluster","sub_project","description",
+#                 "plant_type","category","work_order_date","district","tehsil",
+#                 "division","zone","latitude","longitude","remarks","contractor",
+#                 "contractor_contact","source","status","land_ownership","solar_availability"
+#             ]
+#             for k in fields_text:
+#                 data_to_update[k] = request.form.get(k) or None
+
+#             data_to_update["population_count"] = safe_int(request.form.get("population_count"))
+
+#             # =====================================================
+#             # ✅ STANDALONE CIVIL WORK CALCULATION
+#             # =====================================================
+#             if data_to_update.get("category") == "Stand Alone":
+#                 TOTAL_CIVIL = 65
+#                 civil_weights = [10,15,5,20,20,10,10,10]
+#                 for i in range(1,9):
+#                     if request.form.get(f"civil_work_{i}"):
+#                         value = (civil_weights[i-1]/100)*TOTAL_CIVIL
+#                         data_to_update[f"civil_work_{i}"] = round(value,2)
+#                     else:
+#                         data_to_update[f"civil_work_{i}"] = 0.00
+
+#                 TOTAL_ELECTRIC = 5
+#                 electric_weights = [25,50,25]
+#                 for i in range(1,4):
+#                     if request.form.get(f"electricity_{i}"):
+#                         value = (electric_weights[i-1]/100)*TOTAL_ELECTRIC
+#                         data_to_update[f"electricity_{i}"] = round(value,2)
+#                     else:
+#                         data_to_update[f"electricity_{i}"] = 0.00
+
+#                 data_to_update["fp_installed"] = 20.00 if request.form.get("fp_installed") else 0.00
+#                 data_to_update["solar_availability"] = request.form.get("solar_availability") or "No"
+#                 data_to_update["solar"] = float(request.form.get("solar") or 0.00)  # naya float column
+#                 data_to_update["commissioned"] = 5.00 if request.form.get("commissioned") else 0.00
+#                 data_to_update["non_commissioned"] = 0.00
+
+#                 # Clear cluster fields
+#                 for k in project.keys():
+#                     if k.startswith("cluster_"):
+#                         data_to_update[k] = 0.00
+
+#             # =====================================================
+#             # ✅ CLUSTER BASED CALCULATION
+#             # =====================================================
+#             elif data_to_update.get("category") == "Cluster":
+#                 # ---------------- Construction & Civil Work (90%) ----------------
+#                 cluster_civil_weights = [1,1,5,3,3,5,5,1,1]
+#                 CLUSTER_CIVIL_TOTAL = 25
+#                 for i in range(1,10):
+#                     if request.form.get(f"cluster_civil_{i}"):
+#                         value = (cluster_civil_weights[i-1]/sum(cluster_civil_weights))*CLUSTER_CIVIL_TOTAL
+#                         data_to_update[f"cluster_civil_{i}"] = round(value,2)
+#                     else:
+#                         data_to_update[f"cluster_civil_{i}"] = 0.00
+
+#                 # OHR 35%
+#                 ohr_weights = [5,10,10,5,5]
+#                 for i in range(1,6):
+#                     if request.form.get(f"cluster_ohr_{i}"):
+#                         data_to_update[f"cluster_ohr_{i}"] = float(ohr_weights[i-1])
+#                     else:
+#                         data_to_update[f"cluster_ohr_{i}"] = 0.00
+
+#                 # Pipeline 20%
+#                 pipeline_weights = [5,10,5]
+#                 for i in range(1,4):
+#                     if request.form.get(f"cluster_pipeline_{i}"):
+#                         data_to_update[f"cluster_pipeline_{i}"] = float(pipeline_weights[i-1])
+#                     else:
+#                         data_to_update[f"cluster_pipeline_{i}"] = 0.00
+
+#                 # Markaz 10%
+#                 markaz_weights = [1,1,2,1,2,1,1,1]
+#                 for i in range(1,9):
+#                     if request.form.get(f"cluster_markaz_{i}"):
+#                         data_to_update[f"cluster_markaz_{i}"] = float(markaz_weights[i-1])
+#                     else:
+#                         data_to_update[f"cluster_markaz_{i}"] = 0.00
+
+#                 # Electrical 5%
+#                 electric_weights = [1.25,2.5,1.25]
+#                 for i in range(1,4):
+#                     if request.form.get(f"cluster_electricity_{i}"):
+#                         data_to_update[f"cluster_electricity_{i}"] = float(electric_weights[i-1])
+#                     else:
+#                         data_to_update[f"cluster_electricity_{i}"] = 0.00
+
+#                 # Testing & Commissioning 5%
+#                 data_to_update["cluster_commissioning"] = 5.00 if request.form.get("cluster_commissioning") else 0.00
+
+#                 # Clear standalone fields
+#                 for k in project.keys():
+#                     if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar_availability","commissioned","non_commissioned"]:
+#                         data_to_update[k] = 0.00
+
+#             # ---------------- Timestamps ----------------
+#             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+#             data_to_update["updated_at"] = now
+#             data_to_update["validated_at"] = now
+
+#             # ---------------- IMAGE HANDLING ----------------
+#             uploaded_files = request.files.getlist("images")
+#             division_name = data_to_update.get("division") or project.get("division")
+#             upload_folder = os.path.join(app.static_folder,"uploads","divisions",division_name)
+#             os.makedirs(upload_folder, exist_ok=True)
+
+#             new_files = []
+#             has_new_images = any(f.filename for f in uploaded_files)
+
+#             if has_new_images:
+#                 for img in existing_images:
+#                     try: os.remove(os.path.join(upload_folder,img))
+#                     except: pass
+
+#                 seq = 1
+#                 for file in uploaded_files:
+#                     if not file.filename or len(new_files)>=MAX_IMAGES:
+#                         continue
+#                     ext = file.filename.rsplit(".",1)[-1]
+#                     name = f"{project.get('dis_code','')}_{project.get('tehsil_code','')}_{str(seq).zfill(3)}.{ext}"
+#                     file.save(os.path.join(upload_folder,name))
+#                     new_files.append(name)
+#                     seq += 1
+
+#                 data_to_update["attachments"] = json.dumps(new_files)
+#             else:
+#                 data_to_update["attachments"] = json.dumps(existing_images)
+
+#             # ---------------- SAVE TO DB ----------------
+#             if user_role == "admin":
+#                 set_clause = ", ".join([f"{k}=%s" for k in data_to_update])
+#                 values = list(data_to_update.values()) + [id]
+#                 cursor.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+#                 conn.commit()
+#                 flash("✅ Project updated successfully.", "success")
+#             else:
+#                 cursor.execute("""
+#                     INSERT INTO project_edits_pending
+#                     (project_id, editor_user_id, change_data, status)
+#                     VALUES (%s,%s,%s,'pending')
+#                 """,(id,user_id,json.dumps(data_to_update)))
+#                 conn.commit()
+#                 flash("✉️ Edit sent for admin approval.", "info")
+
+#             return redirect(url_for("admin_dashboard"))
+
+#     except Exception as e:
+#         conn.rollback()
+#         flash(f"❌ Error: {e}", "danger")
+
+#     finally:
+#         cursor.close()
+#         conn.close()
+
+#     return render_template("edit_project.html", project=project, user_role=user_role)
 
 
 @app.route("/pending_edits")
@@ -1836,7 +2194,8 @@ def add_project_summary():
             population_count = int(request.form.get("population_count") or 0)
             plant_type = request.form.get("plant_type") or None
             category = request.form.get("category") or None
-            status = request.form.get("status") or "In Progress"
+             # ✅ FIXED STATUS (ONLY CHANGE)
+            status = "Not Started"         
             source = request.form.get("source") or None
             cluster = request.form.get("cluster") or None
             sub_project = request.form.get("sub_project") or None
@@ -1950,11 +2309,6 @@ def add_project_summary():
         return redirect(url_for("add_project_summary"))
 
     return render_template("add_project_summary.html")
-
-
-
-
-
 
 
 # add project summary end code 
@@ -2191,6 +2545,199 @@ def get_project_data(project_id):
     conn.close()
 
     return jsonify(project)
+
+# @app.route("/update_project/<int:project_id>", methods=["POST"])
+# def save_project_update(project_id):
+#     data = request.form
+#     files = request.files.getlist("images")
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     try:
+#         # ---------------- Load Project ----------------
+#         cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
+#         project = cur.fetchone()
+#         if not project:
+#             flash("⚠️ Project not found.", "warning")
+#             return redirect(url_for("admin_dashboard"))
+
+#         update_data = {}
+
+#         # ---------------- Basic Fields ----------------
+#         basic_fields = [
+#             "name","code","title","cluster","sub_project","description",
+#             "plant_type","category","work_order_date","district","tehsil",
+#             "division","zone","latitude","longitude","remarks","contractor",
+#             "contractor_contact","source","status","land_ownership","population_count"
+#         ]
+#         for field in basic_fields:
+#             if field == "population_count":
+#                 try:
+#                     update_data[field] = int(data.get(field) or 0)
+#                 except:
+#                     update_data[field] = 0
+#             else:
+#                 update_data[field] = data.get(field) or project.get(field)
+
+#         # ---------------- Determine category ----------------
+#         category = (data.get("category") or project.get("category") or "").strip().lower()
+
+#         # ================= STANDALONE PROJECT =================
+#         if category != "cluster":
+#             # Civil Work 65%
+#             TOTAL_CIVIL = 65
+#             civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
+#             for i in range(1, 9):
+#                 update_data[f"civil_work_{i}"] = round(
+#                     (civil_weights[i-1] / 100) * TOTAL_CIVIL if data.get(f"civil_work_{i}") else 0.0, 2
+#                 )
+
+#             # Electricity 5%
+#             TOTAL_ELECTRIC = 5
+#             electric_weights = [25, 50, 25]
+#             for i in range(1, 4):
+#                 update_data[f"electricity_{i}"] = round(
+#                     (electric_weights[i-1] / 100) * TOTAL_ELECTRIC if data.get(f"electricity_{i}") else 0.0, 2
+#                 )
+
+#             # FP / Solar / Commissioned
+#             update_data["fp_installed"] = 20.0 if data.get("fp_installed") else 0.0
+#             update_data["solar_availability"] = 5.0 if data.get("solar_availability") else 0.0
+#             update_data["commissioned"] = 5.0 if data.get("commissioned") else 0.0
+
+#             # Clear cluster fields
+#             for k in project.keys():
+#                 if k.startswith("cluster_"):
+#                     update_data[k] = 0.0
+
+#         # ================= CLUSTER PROJECT =================
+#         else:
+#             CLUSTER_FIELDS = {
+#                 # Civil
+#                 "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5, "cluster_civil_4": 3,
+#                 "cluster_civil_5": 3, "cluster_civil_6": 5, "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
+#                 # OHR
+#                 "cluster_ohr_1": 5, "cluster_ohr_2": 10, "cluster_ohr_3": 10, "cluster_ohr_4": 5, "cluster_ohr_5": 5,
+#                 # Pipeline
+#                 "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
+#                 # Markaz
+#                 "cluster_markaz_1": 1, "cluster_markaz_2": 1, "cluster_markaz_3": 2, "cluster_markaz_4": 1,
+#                 "cluster_markaz_5": 2, "cluster_markaz_6": 1, "cluster_markaz_7": 1, "cluster_markaz_8": 1,
+#                 # Electricity
+#                 "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5, "cluster_electricity_3": 1.25,
+#                 # Commissioning
+#                 "cluster_commissioning": 5
+#             }
+
+#             # Update cluster fields
+#             for field, percent in CLUSTER_FIELDS.items():
+#                 val = data.get(field)
+#                 # Checkbox is considered checked if value is "on" (HTML default) or "1"
+#                 update_data[field] = float(percent) if val in ["on","1","true"] else 0.0
+
+#             # Clear standalone fields
+#             for k in project.keys():
+#                 if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar_availability","commissioned","non_commissioned"]:
+#                     update_data[k] = 0.0
+
+#         # ---------------- Timestamps ----------------
+#         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+#         update_data["updated_at"] = now
+#         update_data["validated_at"] = now
+
+#         # ================= IMAGE UPLOAD =================
+#         MAX_FILES = 3
+#         MAX_FILE_SIZE = 1 * 1024 * 1024
+
+#         division = update_data.get("division") or project.get("division")
+#         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
+#         os.makedirs(upload_folder, exist_ok=True)
+
+#         existing_images = json.loads(project.get("attachments") or "[]")
+#         new_images = []
+#         has_new = any(f.filename for f in files)
+
+#         if has_new:
+#             for img in existing_images:
+#                 try:
+#                     os.remove(os.path.join(upload_folder, img))
+#                 except: pass
+
+#             seq = 1
+#             for file in files:
+#                 if not file.filename or len(new_images) >= MAX_FILES:
+#                     continue
+
+#                 if file.content_length > MAX_FILE_SIZE:
+#                     flash(f"⚠️ {file.filename} exceeds 1MB", "warning")
+#                     continue
+
+#                 ext = file.filename.rsplit(".", 1)[-1].lower()
+#                 filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
+#                 file.save(os.path.join(upload_folder, filename))
+#                 new_images.append(filename)
+#                 seq += 1
+
+#             update_data["attachments"] = json.dumps(new_images)
+#         else:
+#             update_data["attachments"] = json.dumps(existing_images)
+
+#         # ---------------- SQL UPDATE ----------------
+#         set_clause = ", ".join([f"{k}=%s" for k in update_data])
+#         values = list(update_data.values()) + [project_id]
+#         cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+#         conn.commit()
+
+#         flash("✅ Project updated successfully!", "success")
+
+#     except Exception as e:
+#         conn.rollback()
+#         flash(f"❌ Error updating project: {e}", "danger")
+
+#     finally:
+#         cur.close()
+#         conn.close()
+
+#     return redirect(url_for("update_project", project_id=project_id))
+
+from datetime import datetime
+import os, json
+from flask import request, flash, redirect, url_for
+
+# ---------------- Helper Function ----------------
+def calculate_project_status(data_dict):
+    """
+    Determines project status based on milestone progress:
+    - Not Started: all milestones = 0
+    - In Progress: at least one milestone > 0, but not fully completed
+    - Completed: all milestones done (sum >= 100)
+    """
+    milestones = [
+        v for k,v in data_dict.items() if (
+            k.startswith("civil_work_") or k.startswith("electricity_") or 
+            k in ["fp_installed","solar","solar_availability","commissioned"] or
+            k.startswith("cluster_")
+        )
+    ]
+
+    # Convert all milestones safely to float
+    clean_milestones = []
+    for m in milestones:
+        try:
+            clean_milestones.append(float(m))
+        except:
+            clean_milestones.append(0.0)
+
+    total = sum(clean_milestones)
+    if total >= 100:
+        return "Completed"
+    elif any(m > 0 for m in clean_milestones):
+        return "In Progress"
+    else:
+        return "Not Started"
+
+# ---------------- Update Project Route ----------------
 @app.route("/update_project/<int:project_id>", methods=["POST"])
 def save_project_update(project_id):
     data = request.form
@@ -2214,7 +2761,7 @@ def save_project_update(project_id):
             "name","code","title","cluster","sub_project","description",
             "plant_type","category","work_order_date","district","tehsil",
             "division","zone","latitude","longitude","remarks","contractor",
-            "contractor_contact","source","status","land_ownership","population_count"
+            "contractor_contact","source","land_ownership","population_count"
         ]
         for field in basic_fields:
             if field == "population_count":
@@ -2246,9 +2793,23 @@ def save_project_update(project_id):
                     (electric_weights[i-1] / 100) * TOTAL_ELECTRIC if data.get(f"electricity_{i}") else 0.0, 2
                 )
 
-            # FP / Solar / Commissioned
+            # FP Installed
             update_data["fp_installed"] = 20.0 if data.get("fp_installed") else 0.0
-            update_data["solar_availability"] = 5.0 if data.get("solar_availability") else 0.0
+
+            # Solar Availability → numeric
+            solar_val = data.get("solar_availability")
+            if solar_val in ["Yes","on","1","true"]:
+                update_data["solar_availability"] = 5.0
+            else:
+                update_data["solar_availability"] = 0.0
+
+            # Solar float column
+            try:
+                update_data["solar"] = float(data.get("solar") or 0.0)
+            except:
+                update_data["solar"] = 0.0
+
+            # Commissioned
             update_data["commissioned"] = 5.0 if data.get("commissioned") else 0.0
 
             # Clear cluster fields
@@ -2275,16 +2836,17 @@ def save_project_update(project_id):
                 "cluster_commissioning": 5
             }
 
-            # Update cluster fields
             for field, percent in CLUSTER_FIELDS.items():
                 val = data.get(field)
-                # Checkbox is considered checked if value is "on" (HTML default) or "1"
                 update_data[field] = float(percent) if val in ["on","1","true"] else 0.0
 
             # Clear standalone fields
             for k in project.keys():
-                if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar_availability","commissioned","non_commissioned"]:
+                if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
                     update_data[k] = 0.0
+
+        # ---------------- Calculate Status ----------------
+        update_data["status"] = calculate_project_status(update_data)
 
         # ---------------- Timestamps ----------------
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -2345,7 +2907,6 @@ def save_project_update(project_id):
         conn.close()
 
     return redirect(url_for("update_project", project_id=project_id))
-
 
 # ---------------- Project Detail with Sub-sites + Pending Edit start code----------------
 @app.route("/project/<int:id>")
@@ -2870,7 +3431,7 @@ def import_excel():
             # ✅ Expected columns
             # -------------------------------
             expected_cols = [
-                "name", "title", "description", "code", "work_order_date",
+                "name", "title", "description", "code", "cluster", "work_order_date",
                 "district", "tehsil", "na", "pp", "uc",
                 "division", "zone", "latitude", "longitude",
                 "contractor", "contractor_contact", "operator_name", "operator_contact",
@@ -2912,7 +3473,7 @@ def import_excel():
 
                 # Status logic
                 excel_status = safe_get(row, "status")
-                status = "In Progress"
+                status = "Not Started"
                 if excel_status:
                     s = str(excel_status).strip().lower()
                     if "dysfunctional" in s:
@@ -2926,13 +3487,13 @@ def import_excel():
                     if all([civil_done, fp_done, elec_done]):
                         status = "Completed"
 
-                values[20] = status
+                values[21] = status
 
                 # Population count safety
                 try:
-                    values[21] = int(values[21]) if values[21] is not None else 0
+                    values[22] = int(values[22]) if values[22] is not None else 0
                 except:
-                    values[21] = 0
+                    values[22] = 0
 
                 # Skip duplicates
                 cursor.execute("SELECT COUNT(*) FROM project_summary_table WHERE code = %s", (values[3],))
@@ -2942,14 +3503,14 @@ def import_excel():
                 # Insert
                 sql = """
                     INSERT INTO project_summary_table
-                    (name, title, description, code, work_order_date, district, tehsil, na, pp, uc,
+                    (name, title, description, code,cluster, work_order_date, district, tehsil, na, pp, uc,
                      division, zone, latitude, longitude, contractor, contractor_contact,
                      operator_name, operator_contact, elec_ref_no, remarks, status,
                      population_count, plant_type, category,
                      civil_work, fp_installed, electricity)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
                             %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                            %s,%s,%s,%s,%s,%s,%s)
+                            %s,%s,%s,%s,%s,%s,%s,%s)
                 """
                 cursor.execute(sql, tuple(values + [int(civil_done), int(fp_done), int(elec_done)]))
                 inserted += 1

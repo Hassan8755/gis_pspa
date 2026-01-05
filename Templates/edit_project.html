@@ -155,6 +155,7 @@
             <select name="status" id="projectStatus" class="form-select">
               <option value="In Progress" {% if project.status == "In Progress" %}selected{% endif %}>In Progress</option>
               <option value="Completed" {% if project.status == "Completed" %}selected{% endif %}>Completed</option>
+              <option value="Not Started" {% if project.status == "Not Started" %}selected{% endif %}>Not Started</option>
             </select>
           </div>
 
