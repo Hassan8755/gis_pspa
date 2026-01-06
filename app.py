@@ -310,7 +310,7 @@ if not ADMIN_USERNAME:
     ADMIN_USERNAME = "admin"
 if not ADMIN_PASSWORD_HASH:
     # Default password: 12345 (replace with strong password in production)
-    ADMIN_PASSWORD_HASH = generate_password_hash("12345")
+    ADMIN_PASSWORD_HASH = generate_password_hash("G!$-p$pa")
 
 # ---------------- Admin Session Tracker ----------------
 ACTIVE_ADMIN_SESSION = None  # will store UUID token
@@ -665,7 +665,7 @@ def admin_dashboard():
         pending_edits_count = cur.fetchone().get("cnt", 0)
 
         # ------------------ Commissioned ------------------
-        cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned=1")
+        cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned IS NOT NULL AND commissioned > 0")
         commissioned_total = cur.fetchone().get("commissioned_total", 0)
         total_population = commissioned_total * 5500
 
@@ -3384,7 +3384,11 @@ def import_excel():
             # ✅ Read Excel safely
             # -------------------------------
             try:
-                df = pd.read_excel(file)  # Pandas auto-selects engine if packages installed
+                if filename.endswith(".xls"):
+                   df = pd.read_excel(file, engine="xlrd")
+                else:  # .xlsx
+                   df = pd.read_excel(file, engine="openpyxl")
+                
             except ValueError as ve:
                 flash(f"❌ Excel read error: {ve}", "danger")
                 return redirect(url_for("import_excel"))
