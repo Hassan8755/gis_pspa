@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container my-5">
+  <h3 class="mb-4">📂 Offline Drafts</h3>
+  <ul id="draftList" class="list-group"></ul>
+</div>
+
+<script>
+const list = document.getElementById("draftList");
+
+for(let key in localStorage){
+    if(key.startsWith("draft_project_")){
+        const data = JSON.parse(localStorage.getItem(key));
+
+        const li = document.createElement("li");
+        li.className="list-group-item mb-2";
+
+        let imagesHtml = "";
+        if(data.images && data.images.length>0){
+            imagesHtml = data.images.map(i=>`<img src="${i}" style="height:60px;margin-right:5px;">`).join("");
+        }
+
+        li.innerHTML = `
+            <div>
+                <b>Project ID:</b> ${data.project_id} 
+                <small class="text-muted">(${data.saved_at})</small>
+                <div class="mt-2">${imagesHtml}</div>
+            </div>
+            <div class="mt-2">
+                <button class="btn btn-primary btn-sm" onclick="sendDraft('${key}')">
+                    🚀 Send to Server
+                </button>
+            </div>
+        `;
+        list.appendChild(li);
+    }
+}
+
+function sendDraft(key){
+    const data = JSON.parse(localStorage.getItem(key));
+
+    fetch(`/send_draft/${data.project_id}`, {
+        method:"POST",
+        headers:{ "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+    })
+    .then(r=>r.json())
+    .then(res=>{
+        if(res.success){
+            localStorage.removeItem(key);
+            alert("✅ Draft successfully uploaded to server");
+            location.reload();
+        }
+    });
+}
+</script>
+
+{% endblock %}
+
+
+
+

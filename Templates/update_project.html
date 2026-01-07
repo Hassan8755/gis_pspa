@@ -68,6 +68,10 @@
 
         <div class="text-center mt-4">
           <button type="submit" class="btn btn-success px-4 shadow-sm">💾 Save Changes</button>
+          <button type="button" id="saveDraftBtn"
+              class="btn btn-warning px-4 ms-2">
+              📥 Save Draft (Offline)
+           </button>
           <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary px-4 ms-2 shadow-sm">↩️ Cancel</a>
         </div>
       </form>
@@ -273,9 +277,9 @@ window.addEventListener("DOMContentLoaded", () => {
                         <span id="fpP">${project.fp_installed>0?fpPercent:0}%</span>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input solarCheck" type="checkbox" name="solar_availability" value="1" ${project.solar_availability>0?"checked":""}>
+                        <input class="form-check-input solarCheck" type="checkbox" name="solar_done" value="1" ${project.solar>0?"checked":""}>
                         <label class="form-check-label">Solar</label>
-                        <span id="solarP">${project.solar_availability>0?solarPercent:0}%</span>
+                        <span id="solarP">${project.solar>0?solarPercent:0}%</span>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input commCheck" type="checkbox" name="commissioned" value="1" ${project.commissioned>0?"checked":""}>
@@ -348,7 +352,49 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 
+<script>
+document.getElementById("saveDraftBtn").addEventListener("click", async () => {
 
+  const form = document.getElementById("projectForm");
+  const formData = new FormData(form);
+
+  let obj = {};
+  formData.forEach((v,k)=>{
+      if(obj[k]){
+          if(!Array.isArray(obj[k])) obj[k] = [obj[k]];
+          obj[k].push(v);
+      } else {
+          obj[k] = v;
+      }
+  });
+
+  obj.project_id = document.getElementById("projectSelect").value;
+  obj.saved_at = new Date().toISOString();
+
+  // ------------------- Images -------------------
+  const imagesInput = document.getElementById("imagesInput");
+  obj.images = [];
+  if(imagesInput && imagesInput.files.length>0){
+      for(let f of imagesInput.files){
+          // Convert to Base64 for offline saving
+          obj.images.push(await fileToBase64(f));
+      }
+  }
+
+  localStorage.setItem("draft_project_" + obj.project_id, JSON.stringify(obj));
+  alert("✅ Draft saved locally. Offline bhi safe hai.");
+});
+
+// Convert file to Base64
+function fileToBase64(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+</script>
 
 
 

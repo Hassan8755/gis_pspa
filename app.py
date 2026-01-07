@@ -702,19 +702,7 @@ def admin_dashboard():
                 milestone_standalone["Commissioned"] += to_float(p.get("commissioned"))
 
                 # ------------------ Update Status Automatically ------------------
-                total_progress = (
-                    sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9)) +
-                    sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4)) +
-                    to_float(p.get("fp_installed")) +
-                    to_float(p.get("solar")) +
-                    to_float(p.get("commissioned"))
-                )
-                if total_progress >= 100:
-                    p["status"] = "Completed"
-                elif total_progress > 0:
-                    p["status"] = "In Progress"
-                else:
-                    p["status"] = "Not Started"
+               
 
             elif p.get("category") == "Cluster":
                 cluster_sites += 1
@@ -728,22 +716,7 @@ def admin_dashboard():
                 milestone_cluster["Commissioned"] += to_float(p.get("cluster_commissioning"))
 
                 # ------------------ Update Status Automatically ------------------
-                total_progress = (
-                    sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10)) +
-                    sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6)) +
-                    sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4)) +
-                    sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9)) +
-                    sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4)) +
-                    to_float(p.get("fp_installed")) +
-                    to_float(p.get("solar_availability")) +
-                    to_float(p.get("cluster_commissioning"))
-                )
-                if total_progress >= 100:
-                    p["status"] = "Completed"
-                elif total_progress > 0:
-                    p["status"] = "In Progress"
-                else:
-                    p["status"] = "Not Started"
+                
 
         # ------------------ Divide by total sites for per-site average ------------------
         if standalone_sites > 0:
@@ -2706,42 +2679,242 @@ import os, json
 from flask import request, flash, redirect, url_for
 
 # ---------------- Helper Function ----------------
-def calculate_project_status(data_dict):
-    """
-    Determines project status based on milestone progress:
-    - Not Started: all milestones = 0
-    - In Progress: at least one milestone > 0, but not fully completed
-    - Completed: all milestones done (sum >= 100)
-    """
-    milestones = [
-        v for k,v in data_dict.items() if (
-            k.startswith("civil_work_") or k.startswith("electricity_") or 
-            k in ["fp_installed","solar","solar_availability","commissioned"] or
-            k.startswith("cluster_")
-        )
-    ]
+def calculate_project_status(data):
+    category = (data.get("category") or "").lower()
 
-    # Convert all milestones safely to float
-    clean_milestones = []
-    for m in milestones:
-        try:
-            clean_milestones.append(float(m))
-        except:
-            clean_milestones.append(0.0)
+    # ---------------- Standalone ----------------
+    if category != "cluster":
+        civil = sum(float(data.get(f"civil_work_{i}", 0) or 0) for i in range(1, 9))
+        electricity = sum(float(data.get(f"electricity_{i}", 0) or 0) for i in range(1, 4))
+        fp = float(data.get("fp_installed", 0) or 0)
+        solar = float(data.get("solar", 0) or 0)
+        commissioned = float(data.get("commissioned", 0) or 0)
 
-    total = sum(clean_milestones)
-    if total >= 100:
-        return "Completed"
-    elif any(m > 0 for m in clean_milestones):
+        # Nothing started
+        if civil == 0 and electricity == 0 and fp == 0 and solar == 0 and commissioned == 0:
+            return "Not Started"
+
+        # Fully completed (ALL required)
+        if civil > 0 and electricity > 0 and fp > 0 and solar > 0 and commissioned > 0:
+            return "Completed"
+
+        # Otherwise
         return "In Progress"
-    else:
+
+    # ---------------- Cluster ----------------
+    cluster_total = sum(
+        float(v or 0) for k, v in data.items()
+        if k.startswith("cluster_")
+    )
+
+    if cluster_total == 0:
         return "Not Started"
 
+    if cluster_total >= 100:
+        return "Completed"
+
+    return "In Progress"
+
+
 # ---------------- Update Project Route ----------------
+# @app.route("/update_project/<int:project_id>", methods=["POST"])
+# def save_project_update(project_id):
+#     data = request.form
+#     files = request.files.getlist("images")
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     try:
+#         # ---------------- Load Project ----------------
+#         cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
+#         project = cur.fetchone()
+#         if not project:
+#             flash("⚠️ Project not found.", "warning")
+#             return redirect(url_for("admin_dashboard"))
+
+#         update_data = {}
+
+#         # ---------------- Basic Fields ----------------
+#         basic_fields = [
+#             "name","code","title","cluster","sub_project","description",
+#             "plant_type","category","work_order_date","district","tehsil",
+#             "division","zone","latitude","longitude","remarks","contractor",
+#             "contractor_contact","source","land_ownership","population_count"
+#         ]
+#         for field in basic_fields:
+#             if field == "population_count":
+#                 try:
+#                     update_data[field] = int(data.get(field) or 0)
+#                 except:
+#                     update_data[field] = 0
+#             else:
+#                 update_data[field] = data.get(field) or project.get(field)
+
+#         # ---------------- Determine category ----------------
+#         category = (data.get("category") or project.get("category") or "").strip().lower()
+
+#         # ================= STANDALONE PROJECT =================
+#         if category != "cluster":
+#             # Civil Work 65%
+#             TOTAL_CIVIL = 65
+#             civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
+#             for i in range(1, 9):
+#                 update_data[f"civil_work_{i}"] = round(
+#                     (civil_weights[i-1] / 100) * TOTAL_CIVIL if data.get(f"civil_work_{i}") else 0.0, 2
+#                 )
+
+#             # Electricity 5%
+#             TOTAL_ELECTRIC = 5
+#             electric_weights = [25, 50, 25]
+#             for i in range(1, 4):
+#                 update_data[f"electricity_{i}"] = round(
+#                     (electric_weights[i-1] / 100) * TOTAL_ELECTRIC if data.get(f"electricity_{i}") else 0.0, 2
+#                 )
+
+#             # FP Installed
+#             update_data["fp_installed"] = 20.0 if data.get("fp_installed") else 0.0
+
+#             # Solar Availability → numeric
+#             solar_val = data.get("solar_availability")
+#             if solar_val in ["Yes","on","1","true"]:
+#                 update_data["solar_availability"] = 5.0
+#             else:
+#                 update_data["solar_availability"] = 0.0
+
+#             # Solar float column
+#             try:
+#                 update_data["solar"] = float(data.get("solar") or 0.0)
+#             except:
+#                 update_data["solar"] = 0.0
+
+#             # Commissioned
+#             update_data["commissioned"] = 5.0 if data.get("commissioned") else 0.0
+
+#             # Clear cluster fields
+#             for k in project.keys():
+#                 if k.startswith("cluster_"):
+#                     update_data[k] = 0.0
+
+#         # ================= CLUSTER PROJECT =================
+#         else:
+#             CLUSTER_FIELDS = {
+#                 # Civil
+#                 "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5, "cluster_civil_4": 3,
+#                 "cluster_civil_5": 3, "cluster_civil_6": 5, "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
+#                 # OHR
+#                 "cluster_ohr_1": 5, "cluster_ohr_2": 10, "cluster_ohr_3": 10, "cluster_ohr_4": 5, "cluster_ohr_5": 5,
+#                 # Pipeline
+#                 "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
+#                 # Markaz
+#                 "cluster_markaz_1": 1, "cluster_markaz_2": 1, "cluster_markaz_3": 2, "cluster_markaz_4": 1,
+#                 "cluster_markaz_5": 2, "cluster_markaz_6": 1, "cluster_markaz_7": 1, "cluster_markaz_8": 1,
+#                 # Electricity
+#                 "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5, "cluster_electricity_3": 1.25,
+#                 # Commissioning
+#                 "cluster_commissioning": 5
+#             }
+
+#             for field, percent in CLUSTER_FIELDS.items():
+#                 val = data.get(field)
+#                 update_data[field] = float(percent) if val in ["on","1","true"] else 0.0
+
+#             # Clear standalone fields
+#             for k in project.keys():
+#                 if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
+#                     update_data[k] = 0.0
+
+#         # ---------------- Calculate Status ----------------
+#         update_data["status"] = calculate_project_status(update_data)
+
+#         # ---------------- Timestamps ----------------
+#         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+#         update_data["updated_at"] = now
+#         update_data["validated_at"] = now
+
+#         # ================= IMAGE UPLOAD =================
+#         MAX_FILES = 3
+#         MAX_FILE_SIZE = 1 * 1024 * 1024
+
+#         division = update_data.get("division") or project.get("division")
+#         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
+#         os.makedirs(upload_folder, exist_ok=True)
+
+#         existing_images = json.loads(project.get("attachments") or "[]")
+#         new_images = []
+#         has_new = any(f.filename for f in files)
+
+#         if has_new:
+#             for img in existing_images:
+#                 try:
+#                     os.remove(os.path.join(upload_folder, img))
+#                 except: pass
+
+#             seq = 1
+#             for file in files:
+#                 if not file.filename or len(new_images) >= MAX_FILES:
+#                     continue
+
+#                 if file.content_length > MAX_FILE_SIZE:
+#                     flash(f"⚠️ {file.filename} exceeds 1MB", "warning")
+#                     continue
+
+#                 ext = file.filename.rsplit(".", 1)[-1].lower()
+#                 filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
+#                 file.save(os.path.join(upload_folder, filename))
+#                 new_images.append(filename)
+#                 seq += 1
+
+#             update_data["attachments"] = json.dumps(new_images)
+#         else:
+#             update_data["attachments"] = json.dumps(existing_images)
+
+#         # ---------------- SQL UPDATE ----------------
+#         set_clause = ", ".join([f"{k}=%s" for k in update_data])
+#         values = list(update_data.values()) + [project_id]
+#         cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+#         conn.commit()
+
+#         flash("✅ Project updated successfully!", "success")
+
+#     except Exception as e:
+#         conn.rollback()
+#         flash(f"❌ Error updating project: {e}", "danger")
+
+#     finally:
+#         cur.close()
+#         conn.close()
+
+#     return redirect(url_for("update_project", project_id=project_id))
 @app.route("/update_project/<int:project_id>", methods=["POST"])
 def save_project_update(project_id):
     data = request.form
     files = request.files.getlist("images")
+
+    # ---------------- BASIC FIELDS ----------------
+    basic_fields = [
+        "name","code","title","cluster","sub_project","description",
+        "plant_type","category","work_order_date","district","tehsil",
+        "division","zone","latitude","longitude","remarks","contractor",
+        "contractor_contact","source","land_ownership","population_count"
+    ]
+
+    # ---------------- DEFAULT PERCENTAGES ----------------
+    civilPerc = [10,15,5,20,20,10,10,10]
+    elecPerc = [25,50,25]
+    fpPercent = 20
+    solarPercent = 5
+    commPercent = 5
+    CLUSTER_FIELDS = {
+        "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5, "cluster_civil_4": 3,
+        "cluster_civil_5": 3, "cluster_civil_6": 5, "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
+        "cluster_ohr_1": 5, "cluster_ohr_2": 10, "cluster_ohr_3": 10, "cluster_ohr_4": 5, "cluster_ohr_5": 5,
+        "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
+        "cluster_markaz_1": 1, "cluster_markaz_2": 1, "cluster_markaz_3": 2, "cluster_markaz_4": 1,
+        "cluster_markaz_5": 2, "cluster_markaz_6": 1, "cluster_markaz_7": 1, "cluster_markaz_8": 1,
+        "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5, "cluster_electricity_3": 1.25,
+        "cluster_commissioning": 5
+    }
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -2754,92 +2927,96 @@ def save_project_update(project_id):
             flash("⚠️ Project not found.", "warning")
             return redirect(url_for("admin_dashboard"))
 
-        update_data = {}
-
-        # ---------------- Basic Fields ----------------
-        basic_fields = [
-            "name","code","title","cluster","sub_project","description",
-            "plant_type","category","work_order_date","district","tehsil",
-            "division","zone","latitude","longitude","remarks","contractor",
-            "contractor_contact","source","land_ownership","population_count"
-        ]
-        for field in basic_fields:
-            if field == "population_count":
-                try:
-                    update_data[field] = int(data.get(field) or 0)
-                except:
-                    update_data[field] = 0
-            else:
-                update_data[field] = data.get(field) or project.get(field)
-
         # ---------------- Determine category ----------------
         category = (data.get("category") or project.get("category") or "").strip().lower()
 
-        # ================= STANDALONE PROJECT =================
-        if category != "cluster":
-            # Civil Work 65%
-            TOTAL_CIVIL = 65
-            civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
-            for i in range(1, 9):
-                update_data[f"civil_work_{i}"] = round(
-                    (civil_weights[i-1] / 100) * TOTAL_CIVIL if data.get(f"civil_work_{i}") else 0.0, 2
-                )
+        # -------------------- SAVE AS DRAFT --------------------
+        action_type = data.get("action_type", "send")
+        if action_type == "draft":
+            draft_data = {}
 
-            # Electricity 5%
-            TOTAL_ELECTRIC = 5
-            electric_weights = [25, 50, 25]
-            for i in range(1, 4):
-                update_data[f"electricity_{i}"] = round(
-                    (electric_weights[i-1] / 100) * TOTAL_ELECTRIC if data.get(f"electricity_{i}") else 0.0, 2
-                )
+            # ---------------- Basic fields ----------------
+            for field in basic_fields:
+                if field == "population_count":
+                    try:
+                        draft_data[field] = int(data.get(field) or project.get(field) or 0)
+                    except:
+                        draft_data[field] = project.get(field) or 0
+                else:
+                    draft_data[field] = data.get(field) or project.get(field)
 
-            # FP Installed
-            update_data["fp_installed"] = 20.0 if data.get("fp_installed") else 0.0
+            # ---------------- Standalone project ----------------
+            if category != "cluster":
+                # Civil Work
+                for i in range(1, 9):
+                    draft_data[f"civil_work_{i}"] = civilPerc[i-1] if data.get(f"civil_work_{i}") in ["on","1","true"] else 0.0
+                # Electricity
+                for i in range(1, 4):
+                    draft_data[f"electricity_{i}"] = elecPerc[i-1] if data.get(f"electricity_{i}") in ["on","1","true"] else 0.0
+                # FP / Solar / Commissioned
+                draft_data["fp_installed"] = fpPercent if data.get("fp_installed") in ["on","1","true"] else 0.0
+                draft_data["solar"] = (solarPercent if data.get("solar_done") in ["on","1","true"] else 0.0)
+                draft_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
+                # Clear cluster fields
+                for k in project.keys():
+                    if k.startswith("cluster_"):
+                        draft_data[k] = 0.0
 
-            # Solar Availability → numeric
-            solar_val = data.get("solar_availability")
-            if solar_val in ["Yes","on","1","true"]:
-                update_data["solar_availability"] = 5.0
+            # ---------------- Cluster project ----------------
             else:
-                update_data["solar_availability"] = 0.0
+                for k, percent in CLUSTER_FIELDS.items():
+                    draft_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
+                # Clear standalone fields
+                for k in project.keys():
+                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
+                        draft_data[k] = 0.0
 
-            # Solar float column
-            try:
-                update_data["solar"] = float(data.get("solar") or 0.0)
-            except:
-                update_data["solar"] = 0.0
+            # ---------------- Attachments & Status ----------------
+            draft_data["attachments"] = project.get("attachments") or "[]"
+            draft_data["status"] = "Draft"
+            draft_data["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-            # Commissioned
-            update_data["commissioned"] = 5.0 if data.get("commissioned") else 0.0
+            # ---------------- SQL UPDATE ----------------
+            set_clause = ", ".join([f"{k}=%s" for k in draft_data])
+            values = list(draft_data.values()) + [project_id]
+            cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+            conn.commit()
 
+            flash("📝 Project saved as draft!", "info")
+            return redirect(url_for("update_project", project_id=project_id))
+
+        # -------------------- NORMAL UPDATE --------------------
+        update_data = {}
+
+        # ---------------- Basic fields ----------------
+        for field in basic_fields:
+            if field == "population_count":
+                try:
+                    update_data[field] = int(data.get(field) or project.get(field) or 0)
+                except:
+                    update_data[field] = project.get(field) or 0
+            else:
+                update_data[field] = data.get(field) or project.get(field)
+
+        # ---------------- Standalone project ----------------
+        if category != "cluster":
+            for i in range(1, 9):
+                update_data[f"civil_work_{i}"] = civilPerc[i-1] if data.get(f"civil_work_{i}") in ["on","1","true"] else 0.0
+            for i in range(1, 4):
+                update_data[f"electricity_{i}"] = elecPerc[i-1] if data.get(f"electricity_{i}") in ["on","1","true"] else 0.0
+            update_data["fp_installed"] = fpPercent if data.get("fp_installed") in ["on","1","true"] else 0.0
+
+            update_data["solar"] = (solarPercent if data.get("solar_done") in ["on","1","true"] else 0.0)
+            update_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
             # Clear cluster fields
             for k in project.keys():
                 if k.startswith("cluster_"):
                     update_data[k] = 0.0
 
-        # ================= CLUSTER PROJECT =================
+        # ---------------- Cluster project ----------------
         else:
-            CLUSTER_FIELDS = {
-                # Civil
-                "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5, "cluster_civil_4": 3,
-                "cluster_civil_5": 3, "cluster_civil_6": 5, "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
-                # OHR
-                "cluster_ohr_1": 5, "cluster_ohr_2": 10, "cluster_ohr_3": 10, "cluster_ohr_4": 5, "cluster_ohr_5": 5,
-                # Pipeline
-                "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
-                # Markaz
-                "cluster_markaz_1": 1, "cluster_markaz_2": 1, "cluster_markaz_3": 2, "cluster_markaz_4": 1,
-                "cluster_markaz_5": 2, "cluster_markaz_6": 1, "cluster_markaz_7": 1, "cluster_markaz_8": 1,
-                # Electricity
-                "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5, "cluster_electricity_3": 1.25,
-                # Commissioning
-                "cluster_commissioning": 5
-            }
-
-            for field, percent in CLUSTER_FIELDS.items():
-                val = data.get(field)
-                update_data[field] = float(percent) if val in ["on","1","true"] else 0.0
-
+            for k, percent in CLUSTER_FIELDS.items():
+                update_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
             # Clear standalone fields
             for k in project.keys():
                 if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
@@ -2853,10 +3030,9 @@ def save_project_update(project_id):
         update_data["updated_at"] = now
         update_data["validated_at"] = now
 
-        # ================= IMAGE UPLOAD =================
+        # ---------------- IMAGE UPLOAD ----------------
         MAX_FILES = 3
         MAX_FILE_SIZE = 1 * 1024 * 1024
-
         division = update_data.get("division") or project.get("division")
         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
         os.makedirs(upload_folder, exist_ok=True)
@@ -2867,19 +3043,16 @@ def save_project_update(project_id):
 
         if has_new:
             for img in existing_images:
-                try:
-                    os.remove(os.path.join(upload_folder, img))
+                try: os.remove(os.path.join(upload_folder, img))
                 except: pass
 
             seq = 1
             for file in files:
                 if not file.filename or len(new_images) >= MAX_FILES:
                     continue
-
                 if file.content_length > MAX_FILE_SIZE:
                     flash(f"⚠️ {file.filename} exceeds 1MB", "warning")
                     continue
-
                 ext = file.filename.rsplit(".", 1)[-1].lower()
                 filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
                 file.save(os.path.join(upload_folder, filename))
@@ -2907,6 +3080,124 @@ def save_project_update(project_id):
         conn.close()
 
     return redirect(url_for("update_project", project_id=project_id))
+
+
+@app.route("/send_draft/<int:project_id>", methods=["POST"])
+def send_draft(project_id):
+    data = request.get_json()
+    if not data:
+        return {"success": False, "message": "No data received"}, 400
+
+    civilPerc = [10,15,5,20,20,10,10,10]
+    elecPerc  = [25,50,25]
+    fpPercent = 20
+    solarPercent = 5
+    commPercent = 5
+
+    CLUSTER_FIELDS = {
+        "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5,
+        "cluster_civil_4": 3, "cluster_civil_5": 3, "cluster_civil_6": 5,
+        "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
+        "cluster_ohr_1": 5, "cluster_ohr_2": 10, "cluster_ohr_3": 10,
+        "cluster_ohr_4": 5, "cluster_ohr_5": 5,
+        "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
+        "cluster_markaz_1": 1, "cluster_markaz_2": 1, "cluster_markaz_3": 2,
+        "cluster_markaz_4": 1, "cluster_markaz_5": 2, "cluster_markaz_6": 1,
+        "cluster_markaz_7": 1, "cluster_markaz_8": 1,
+        "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5,
+        "cluster_electricity_3": 1.25,
+        "cluster_commissioning": 5
+    }
+
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    try:
+        cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
+        project = cur.fetchone()
+        if not project:
+            return {"success": False, "message": "Project not found"}, 404
+
+        update_data = {}
+
+        # ✅ category safe fallback
+        category = (data.get("category") or project.get("category") or "").strip().lower()
+
+        for k, v in data.items():
+            if k in ["images", "saved_at", "project_id"]:
+                continue
+
+            # -------- Standalone --------
+            if category != "cluster":
+                if k.startswith("civil_work_"):
+                    idx = int(k.split("_")[-1]) - 1
+                    update_data[k] = civilPerc[idx] if v in ["on","1","true"] else 0.0
+
+                elif k.startswith("electricity_"):
+                    idx = int(k.split("_")[-1]) - 1
+                    update_data[k] = elecPerc[idx] if v in ["on","1","true"] else 0.0
+
+                elif k == "fp_installed":
+                    update_data[k] = fpPercent if v in ["on","1","true"] else 0.0
+
+                elif k == "solar_done":   # ✅ FIX HERE
+                    update_data["solar"] = solarPercent if v in ["on","1","true"] else 0.0
+
+                elif k == "commissioned":
+                    update_data[k] = commPercent if v in ["on","1","true"] else 0.0
+
+                else:
+                    update_data[k] = v
+
+            # -------- Cluster --------
+            else:
+                if k in CLUSTER_FIELDS:
+                    update_data[k] = CLUSTER_FIELDS[k] if v in ["on","1","true"] else 0.0
+                else:
+                    update_data[k] = v
+
+        # ❌ Base64 images ko DB me mat bhejo
+        update_data["attachments"] = project.get("attachments") or "[]"
+
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        update_data["updated_at"] = now
+        update_data["validated_at"] = now
+        update_data["status"] = calculate_project_status(update_data)
+
+
+        set_clause = ", ".join([f"{k}=%s" for k in update_data])
+        values = list(update_data.values()) + [project_id]
+
+        cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+        conn.commit()
+
+        return {"success": True}
+
+    except Exception as e:
+        conn.rollback()
+        return {"success": False, "message": str(e)}
+
+    finally:
+        cur.close()
+        conn.close()
+
+
+
+@app.context_processor
+def inject_notifications():
+    if 'user_role' in session and session['user_role'] == 'user':
+        # Use the correct function name
+        unread_count = get_unread_notification_count(session['user_id'])  # <- correct function
+    else:
+        unread_count = 0
+    return dict(unread_count=unread_count)
+
+
+
+@app.route("/drafts")
+@login_required
+def drafts_page():
+    return render_template("drafts.html", username=session.get("username"), role=session.get("user_role"))
 
 # ---------------- Project Detail with Sub-sites + Pending Edit start code----------------
 @app.route("/project/<int:id>")
