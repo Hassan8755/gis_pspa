@@ -289,7 +289,15 @@ window.addEventListener("DOMContentLoaded", updateDraftCount);
               <span class="mx-2 text-secondary">|</span>
 
               <!-- Username -->
-              <span class="nav-link fw-bold text-dark">{{ username if username else "Guest" }}</span>
+              <span class="nav-link fw-bold text-dark">
+                 {% if session.get('user_role') %}
+                   {{ session.get('user_role')|capitalize }}
+                 {% else %}
+                   Guest
+                 {% endif %}
+               </span>
+
+              
 
               <!-- Logout Button -->
               <span class="mx-2 text-secondary">|</span>

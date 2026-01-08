@@ -430,7 +430,7 @@ def director_login():
 #         return redirect(url_for("index"))
 
 #     if user_role == "user":
-#         return redirect(url_for("add_project_summary"))
+#         return redirect(url_for("update_project"))
 
 #     if user_role == "admin":
 #         if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
@@ -442,22 +442,33 @@ def director_login():
 #     cur = conn.cursor(dictionary=True)
 
 #     try:
-#         # ------------------ Project Counts ------------------
-#         def get_count(q):
-#             cur.execute(q)
+#         # ------------------ Helper ------------------
+#         def to_float(v):
+#             try:
+#                 return float(v)
+#             except:
+#                 return 0.0
+
+#         def get_count_by_status(status):
+#             cur.execute(
+#                 "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))=%s",
+#                 (status.lower(),)
+#             )
 #             return cur.fetchone().get("total", 0)
 
-#         completed_projects = get_count(
-#             "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))='completed'"
-#         )
-#         inprogress_projects = get_count(
-#             "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))='in progress'"
-#         )
-#         drop_projects = get_count("SELECT COUNT(*) AS total FROM drop_projects")
-#         onhold_projects = get_count("SELECT COUNT(*) AS total FROM onhold_projects")
-#         cancelled_projects = get_count("SELECT COUNT(*) AS total FROM cancelled_projects")
-#         total_projects = completed_projects + inprogress_projects + drop_projects + onhold_projects
+#         # ------------------ Project Counts ------------------
+#         completed_projects = get_count_by_status("completed")
+#         inprogress_projects = get_count_by_status("in progress")
+#         not_started_projects = get_count_by_status("not started")
+#         onhold_projects = get_count_by_status("on hold")
+#         drop_projects = get_count_by_status("dropped")
+#         cancelled_projects = get_count_by_status("cancelled")
 
+#         # Total projects = all projects in table
+#         cur.execute("SELECT COUNT(*) AS total FROM project_summary_table")
+#         total_projects = cur.fetchone().get("total", 0)
+
+#         # ------------------ Cancelled Projects List ------------------
 #         cur.execute("SELECT * FROM cancelled_projects ORDER BY deleted_at DESC")
 #         cancelled_list = cur.fetchall() or []
 
@@ -470,16 +481,9 @@ def director_login():
 #         pending_edits_count = cur.fetchone().get("cnt", 0)
 
 #         # ------------------ Commissioned ------------------
-#         cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned=1")
+#         cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned IS NOT NULL AND commissioned > 0")
 #         commissioned_total = cur.fetchone().get("commissioned_total", 0)
 #         total_population = commissioned_total * 5500
-
-#         # ------------------ Helper to safely convert DB values ------------------
-#         def to_float(v):
-#             try:
-#                 return float(v)
-#             except:
-#                 return 0.0
 
 #         # ------------------ Milestone Calculation ------------------
 #         milestone_standalone = {
@@ -507,31 +511,28 @@ def director_login():
 #         for p in project_list:
 #             if p.get("category") == "Stand Alone":
 #                 standalone_sites += 1
-#                 # Civil Work sum of 8 columns
 #                 milestone_standalone["Civil Work"] += sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9))
-#                 # Electricity sum of 3 columns
 #                 milestone_standalone["Electricity"] += sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4))
-#                 # FP Installed, Solar, Commissioned
 #                 milestone_standalone["FP Installed"] += to_float(p.get("fp_installed"))
 #                 milestone_standalone["Solar"] += to_float(p.get("solar"))
 #                 milestone_standalone["Commissioned"] += to_float(p.get("commissioned"))
 
+#                 # ------------------ Update Status Automatically ------------------
+               
+
 #             elif p.get("category") == "Cluster":
 #                 cluster_sites += 1
-#                 # Cluster Civil Work sum
 #                 milestone_cluster["Civil Work"] += sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10))
-#                 # OHR
 #                 milestone_cluster["OHR"] += sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6))
-#                 # Pipeline
 #                 milestone_cluster["Pipeline"] += sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4))
-#                 # Markaz
 #                 milestone_cluster["Markaz"] += sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9))
-#                 # Electricity
 #                 milestone_cluster["Electricity"] += sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4))
-#                 # FP Installed, Solar, Commissioned
 #                 milestone_cluster["FP Installed"] += to_float(p.get("fp_installed"))
 #                 milestone_cluster["Solar"] += to_float(p.get("solar_availability"))
 #                 milestone_cluster["Commissioned"] += to_float(p.get("cluster_commissioning"))
+
+#                 # ------------------ Update Status Automatically ------------------
+                
 
 #         # ------------------ Divide by total sites for per-site average ------------------
 #         if standalone_sites > 0:
@@ -555,7 +556,7 @@ def director_login():
 #             electric_percent = electric_done * electric_total_percent / sum(electric_weights)
 #             p["progress_percent"] = round(civil_percent + electric_percent, 1)
 
-#         # ------------------ Overall Progress (UNCHANGED) ------------------
+#         # ------------------ Overall Progress ------------------
 #         cur.execute("""
 #             SELECT
 #                 SUM(
@@ -588,8 +589,9 @@ def director_login():
 #         total_projects=total_projects,
 #         completed_projects=completed_projects,
 #         inprogress_projects=inprogress_projects,
-#         drop_projects=drop_projects,
+#         not_started_projects=not_started_projects,
 #         onhold_projects=onhold_projects,
+#         drop_projects=drop_projects,
 #         cancelled_projects=cancelled_projects,
 #         cancelled_list=cancelled_list,
 #         pending_edits_count=pending_edits_count,
@@ -648,11 +650,10 @@ def admin_dashboard():
         drop_projects = get_count_by_status("dropped")
         cancelled_projects = get_count_by_status("cancelled")
 
-        # Total projects = all projects in table
         cur.execute("SELECT COUNT(*) AS total FROM project_summary_table")
         total_projects = cur.fetchone().get("total", 0)
 
-        # ------------------ Cancelled Projects List ------------------
+        # ------------------ Cancelled Projects ------------------
         cur.execute("SELECT * FROM cancelled_projects ORDER BY deleted_at DESC")
         cancelled_list = cur.fetchall() or []
 
@@ -665,11 +666,15 @@ def admin_dashboard():
         pending_edits_count = cur.fetchone().get("cnt", 0)
 
         # ------------------ Commissioned ------------------
-        cur.execute("SELECT COUNT(*) AS commissioned_total FROM project_summary_table WHERE commissioned IS NOT NULL AND commissioned > 0")
+        cur.execute("""
+            SELECT COUNT(*) AS commissioned_total
+            FROM project_summary_table
+            WHERE commissioned IS NOT NULL AND commissioned > 0
+        """)
         commissioned_total = cur.fetchone().get("commissioned_total", 0)
         total_population = commissioned_total * 5500
 
-        # ------------------ Milestone Calculation ------------------
+        # ------------------ Milestones ------------------
         milestone_standalone = {
             "Civil Work": 0.0,
             "Electricity": 0.0,
@@ -677,6 +682,7 @@ def admin_dashboard():
             "Solar": 0.0,
             "Commissioned": 0.0
         }
+
         milestone_cluster = {
             "Civil Work": 0.0,
             "OHR": 0.0,
@@ -691,7 +697,7 @@ def admin_dashboard():
         standalone_sites = 0
         cluster_sites = 0
 
-        # ------------------ Sum actual values ------------------
+        # ------------------ Milestone Sum ------------------
         for p in project_list:
             if p.get("category") == "Stand Alone":
                 standalone_sites += 1
@@ -700,9 +706,6 @@ def admin_dashboard():
                 milestone_standalone["FP Installed"] += to_float(p.get("fp_installed"))
                 milestone_standalone["Solar"] += to_float(p.get("solar"))
                 milestone_standalone["Commissioned"] += to_float(p.get("commissioned"))
-
-                # ------------------ Update Status Automatically ------------------
-               
 
             elif p.get("category") == "Cluster":
                 cluster_sites += 1
@@ -715,10 +718,6 @@ def admin_dashboard():
                 milestone_cluster["Solar"] += to_float(p.get("solar_availability"))
                 milestone_cluster["Commissioned"] += to_float(p.get("cluster_commissioning"))
 
-                # ------------------ Update Status Automatically ------------------
-                
-
-        # ------------------ Divide by total sites for per-site average ------------------
         if standalone_sites > 0:
             for k in milestone_standalone:
                 milestone_standalone[k] = round(milestone_standalone[k] / standalone_sites, 2)
@@ -727,37 +726,60 @@ def admin_dashboard():
             for k in milestone_cluster:
                 milestone_cluster[k] = round(milestone_cluster[k] / cluster_sites, 2)
 
-        # ------------------ Per Project Progress (Standalone Weighted) ------------------
+        # =====================================================
+        # ✅ ✅ ✅ FIXED PART — PER PROJECT PROGRESS
+        # =====================================================
         civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
-        civil_total_percent = 65
         electric_weights = [25, 50, 25]
-        electric_total_percent = 5
 
         for p in project_list:
-            civil_done = sum(to_float(p.get(f"civil_work_{i+1}")) for i in range(8))
-            civil_percent = civil_done * civil_total_percent / sum(civil_weights)
-            electric_done = sum(to_float(p.get(f"electricity_{i+1}")) for i in range(3))
-            electric_percent = electric_done * electric_total_percent / sum(electric_weights)
-            p["progress_percent"] = round(civil_percent + electric_percent, 1)
+
+            # -------- Stand Alone --------
+            if p.get("category") == "Stand Alone":
+                civil_done = sum(to_float(p.get(f"civil_work_{i+1}")) for i in range(8))
+                electric_done = sum(to_float(p.get(f"electricity_{i+1}")) for i in range(3))
+
+                civil_percent = civil_done * 65 / sum(civil_weights)
+                electric_percent = electric_done * 5 / sum(electric_weights)
+
+                p["progress_percent"] = round(civil_percent + electric_percent, 1)
+
+            # -------- Cluster --------
+            elif p.get("category") == "Cluster":
+                cluster_total = (
+                    sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10)) +
+                    sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6)) +
+                    sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4)) +
+                    sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9)) +
+                    sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4)) +
+                    to_float(p.get("cluster_commissioning"))
+                )
+
+                p["progress_percent"] = round(cluster_total, 1)
+
+            else:
+                p["progress_percent"] = 0
 
         # ------------------ Overall Progress ------------------
         cur.execute("""
-            SELECT
-                SUM(
-                    IFNULL(fp_installed,0) + IFNULL(solar,0) + IFNULL(commissioned,0) +
-                    IFNULL(civil_work_1,0)+IFNULL(civil_work_2,0)+IFNULL(civil_work_3,0)+IFNULL(civil_work_4,0)+
-                    IFNULL(civil_work_5,0)+IFNULL(civil_work_6,0)+IFNULL(civil_work_7,0)+IFNULL(civil_work_8,0)+
-                    IFNULL(electricity_1,0)+IFNULL(electricity_2,0)+IFNULL(electricity_3,0)+
-                    IFNULL(cluster_civil_1,0)+IFNULL(cluster_civil_2,0)+IFNULL(cluster_civil_3,0)+IFNULL(cluster_civil_4,0)+
-                    IFNULL(cluster_civil_5,0)+IFNULL(cluster_civil_6,0)+IFNULL(cluster_civil_7,0)+IFNULL(cluster_civil_8,0)+IFNULL(cluster_civil_9,0)+
-                    IFNULL(cluster_ohr_1,0)+IFNULL(cluster_ohr_2,0)+IFNULL(cluster_ohr_3,0)+IFNULL(cluster_ohr_4,0)+IFNULL(cluster_ohr_5,0)+
-                    IFNULL(cluster_pipeline_1,0)+IFNULL(cluster_pipeline_2,0)+IFNULL(cluster_pipeline_3,0)+
-                    IFNULL(cluster_markaz_1,0)+IFNULL(cluster_markaz_2,0)+IFNULL(cluster_markaz_3,0)+IFNULL(cluster_markaz_4,0)+
-                    IFNULL(cluster_markaz_5,0)+IFNULL(cluster_markaz_6,0)+IFNULL(cluster_markaz_7,0)+IFNULL(cluster_markaz_8,0)+
-                    IFNULL(cluster_electricity_1,0)+IFNULL(cluster_electricity_2,0)+IFNULL(cluster_electricity_3,0)+
-                    IFNULL(cluster_commissioning,0)
-                ) AS grand_total,
-                COUNT(*) AS total_sites
+            SELECT SUM(
+                IFNULL(fp_installed,0) + IFNULL(solar,0) + IFNULL(commissioned,0) +
+                IFNULL(civil_work_1,0)+IFNULL(civil_work_2,0)+IFNULL(civil_work_3,0)+IFNULL(civil_work_4,0)+
+                IFNULL(civil_work_5,0)+IFNULL(civil_work_6,0)+IFNULL(civil_work_7,0)+IFNULL(civil_work_8,0)+
+                IFNULL(electricity_1,0)+IFNULL(electricity_2,0)+IFNULL(electricity_3,0)+
+                IFNULL(cluster_civil_1,0)+IFNULL(cluster_civil_2,0)+IFNULL(cluster_civil_3,0)+
+                IFNULL(cluster_civil_4,0)+IFNULL(cluster_civil_5,0)+IFNULL(cluster_civil_6,0)+
+                IFNULL(cluster_civil_7,0)+IFNULL(cluster_civil_8,0)+IFNULL(cluster_civil_9,0)+
+                IFNULL(cluster_ohr_1,0)+IFNULL(cluster_ohr_2,0)+IFNULL(cluster_ohr_3,0)+
+                IFNULL(cluster_ohr_4,0)+IFNULL(cluster_ohr_5,0)+
+                IFNULL(cluster_pipeline_1,0)+IFNULL(cluster_pipeline_2,0)+IFNULL(cluster_pipeline_3,0)+
+                IFNULL(cluster_markaz_1,0)+IFNULL(cluster_markaz_2,0)+IFNULL(cluster_markaz_3,0)+
+                IFNULL(cluster_markaz_4,0)+IFNULL(cluster_markaz_5,0)+IFNULL(cluster_markaz_6,0)+
+                IFNULL(cluster_markaz_7,0)+IFNULL(cluster_markaz_8,0)+
+                IFNULL(cluster_electricity_1,0)+IFNULL(cluster_electricity_2,0)+IFNULL(cluster_electricity_3,0)+
+                IFNULL(cluster_commissioning,0)
+            ) AS grand_total,
+            COUNT(*) AS total_sites
             FROM project_summary_table
         """)
         row = cur.fetchone() or {}
@@ -767,7 +789,6 @@ def admin_dashboard():
         cur.close()
         conn.close()
 
-    # ------------------ Render Template ------------------
     return render_template(
         "admin_dashboard.html",
         total_projects=total_projects,
@@ -1286,12 +1307,21 @@ def edit_project(id):
         existing_images = json.loads(project.get("attachments") or "[]")
 
         if request.method == "POST":
+            solar_input = request.form.get("solar_availability")
+
+            if solar_input == "Yes":
+                solar_availability = 1
+            elif solar_input == "No":
+                solar_availability = 0
+            else:
+                solar_availability = 0
+
             data_to_update = {}
 
             fields_text = ["name","code","title","cluster","sub_project","description",
                            "plant_type","category","work_order_date","district","tehsil",
                            "division","zone","latitude","longitude","remarks","contractor",
-                           "contractor_contact","source","land_ownership","solar_availability"]
+                           "contractor_contact","source","land_ownership"]
             for k in fields_text:
                 data_to_update[k] = request.form.get(k) or None
             data_to_update["population_count"] = safe_int(request.form.get("population_count"))
@@ -1308,7 +1338,7 @@ def edit_project(id):
                     data_to_update[f"electricity_{i}"] = round((electric_weights[i-1]/100)*TOTAL_ELECTRIC if request.form.get(f"electricity_{i}") else 0.0,2)
                 data_to_update["fp_installed"] = 20.0 if request.form.get("fp_installed") else 0.0
                 data_to_update["solar"] = float(request.form.get("solar") or 0.0)
-                data_to_update["solar_availability"] = request.form.get("solar_availability") or "No"
+                data_to_update["solar_availability"] = solar_availability
                 data_to_update["commissioned"] = 5.0 if request.form.get("commissioned") else 0.0
                 for k in project.keys():
                     if k.startswith("cluster_"):
@@ -1329,8 +1359,10 @@ def edit_project(id):
                 for field, percent in CLUSTER_FIELDS.items():
                     data_to_update[field] = float(percent) if request.form.get(field) in ["on","1","true"] else 0.0
                 for k in project.keys():
-                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar_availability","solar","commissioned"]:
+                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","commissioned"]:
                         data_to_update[k] = 0.0
+
+            data_to_update["solar_availability"] = solar_availability
 
             # Calculate Status
             data_to_update["status"] = calculate_project_status(data_to_update)
@@ -4034,6 +4066,13 @@ def favicon():
 
 
 
+# @app.route("/settings")
+# @login_required
+# def settings():
+#     if session.get('user_role') != 'admin':
+#         flash("⚠️ Only Admin can access Settings", "danger")
+#         return redirect(url_for('admin_dashboard'))
+#     return render_template("settings.html")
 
 
 
