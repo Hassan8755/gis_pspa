@@ -7,57 +7,128 @@
 </div>
 
 <script>
+// =========================== CONFIG ===========================
+const CLUSTER_FIELDS = [
+  "cluster_civil_1","cluster_civil_2","cluster_civil_3","cluster_civil_4",
+  "cluster_civil_5","cluster_civil_6","cluster_civil_7","cluster_civil_8","cluster_civil_9",
+  "cluster_ohr_1","cluster_ohr_2","cluster_ohr_3","cluster_ohr_4","cluster_ohr_5",
+  "cluster_pipeline_1","cluster_pipeline_2","cluster_pipeline_3",
+  "cluster_markaz_1","cluster_markaz_2","cluster_markaz_3","cluster_markaz_4",
+  "cluster_markaz_5","cluster_markaz_6","cluster_markaz_7","cluster_markaz_8",
+  "cluster_electricity_1","cluster_electricity_2","cluster_electricity_3",
+  "cluster_commissioning"
+];
+
+const STANDALONE_CIVIL = [
+  "civil_work_1","civil_work_2","civil_work_3","civil_work_4",
+  "civil_work_5","civil_work_6","civil_work_7","civil_work_8"
+];
+
+const STANDALONE_ELECTRICITY = [
+  "electricity_1","electricity_2","electricity_3"
+];
+
+const STANDALONE_OTHER = [
+  "fp_installed","solar_done","commissioned"
+];
+
+// ======================= RENDER DRAFT LIST ======================
 const list = document.getElementById("draftList");
 
-for(let key in localStorage){
-    if(key.startsWith("draft_project_")){
-        const data = JSON.parse(localStorage.getItem(key));
+for (let key in localStorage) {
+  if (!key.startsWith("draft_project_")) continue;
 
-        const li = document.createElement("li");
-        li.className="list-group-item mb-2";
+  const data = JSON.parse(localStorage.getItem(key));
+  if (!data) continue;
 
-        let imagesHtml = "";
-        if(data.images && data.images.length>0){
-            imagesHtml = data.images.map(i=>`<img src="${i}" style="height:60px;margin-right:5px;">`).join("");
-        }
+  const li = document.createElement("li");
+  li.className = "list-group-item mb-2";
 
-        li.innerHTML = `
-            <div>
-                <b>Project ID:</b> ${data.project_id} 
-                <small class="text-muted">(${data.saved_at})</small>
-                <div class="mt-2">${imagesHtml}</div>
-            </div>
-            <div class="mt-2">
-                <button class="btn btn-primary btn-sm" onclick="sendDraft('${key}')">
-                    🚀 Send to Server
-                </button>
-            </div>
-        `;
-        list.appendChild(li);
-    }
+  let imagesHtml = "";
+  if (Array.isArray(data.images)) {
+    imagesHtml = data.images
+      .map(i => `<img src="${i}" style="height:60px;margin-right:5px;">`)
+      .join("");
+  }
+
+  li.innerHTML = `
+    <div>
+      <b>Project ID:</b> ${data.project_id}
+      <small class="text-muted">(${data.saved_at || ""})</small>
+      <div class="mt-2">${imagesHtml}</div>
+    </div>
+    <div class="mt-2">
+      <button class="btn btn-primary btn-sm" onclick="sendDraft('${key}')">
+        🚀 Send to Server
+      </button>
+    </div>
+  `;
+
+  list.appendChild(li);
 }
 
-function sendDraft(key){
-    const data = JSON.parse(localStorage.getItem(key));
+// ======================= SEND DRAFT =============================
+function sendDraft(key) {
+  const data = JSON.parse(localStorage.getItem(key));
+  if (!data) {
+    alert("❌ Draft data not found");
+    return;
+  }
 
-    fetch(`/send_draft/${data.project_id}`, {
-        method:"POST",
-        headers:{ "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-    })
-    .then(r=>r.json())
-    .then(res=>{
-        if(res.success){
-            localStorage.removeItem(key);
-            alert("✅ Draft successfully uploaded to server");
-            location.reload();
-        }
+  const category = (data.category || "").toLowerCase();
+
+  // ---------- CLUSTER ----------
+  if (category === "cluster") {
+    CLUSTER_FIELDS.forEach(f => {
+      if (!(f in data)) data[f] = "0";
     });
+    // ✅ Cluster me solar_done hataya
+    delete data["solar_done"];
+  }
+
+  // ---------- STANDALONE ----------
+  else {
+    STANDALONE_CIVIL.forEach(f => {
+      if (!(f in data)) data[f] = "0";
+    });
+
+    STANDALONE_ELECTRICITY.forEach(f => {
+      if (!(f in data)) data[f] = "0";
+    });
+
+    STANDALONE_OTHER.forEach(f => {
+      if (!(f in data)) data[f] = "0";
+    });
+
+    // 🔥 FINAL SOLAR FIX (DON'T KILL CHECKED VALUE)
+    data["solar_done"] =
+      ["on", "1", 1, true, "true"].includes(data["solar_done"])
+        ? "on"
+        : "0";
+  }
+
+  // ================= SEND TO SERVER =================
+  fetch(`/send_draft/${data.project_id}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data)
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      localStorage.removeItem(key);
+      alert("✅ Draft successfully uploaded to server");
+      location.reload();
+    } else {
+      alert("❌ Failed: " + (res.message || "Unknown error"));
+    }
+  })
+  .catch(err => {
+    alert("❌ Error sending draft: " + err);
+  });
 }
 </script>
 
+
+
 {% endblock %}
-
-
-
-
