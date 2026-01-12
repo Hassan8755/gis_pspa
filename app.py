@@ -409,7 +409,7 @@ def login():
             session.permanent = True
 
             # ✅ ROLE BASED REDIRECT
-            if user["role"] in ["ceo", "cm", "cs", "sec", "director", "user"]:
+            if user["role"] in ["ceo", "cm", "cs", "sec", "ss_internal", "ds_lahore", "director", "user"]:
                 return redirect(url_for("admin_dashboard"))
 
         flash("Invalid password", "danger")
