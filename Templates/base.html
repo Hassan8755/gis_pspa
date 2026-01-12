@@ -127,66 +127,67 @@
   <h4 class="mb-4">Dashboard</h4>
 <ul class="nav flex-column">
 
-{% if session.get('user_role') == 'admin' %}
-  <!-- ================= ADMIN SIDEBAR ================= -->
+{% set role = session.get('user_role') %}
+
+{% if role == 'admin' %}
+  <!-- ✅ FULL ADMIN SIDEBAR -->
   <li class="nav-item">
     <a href="{{ url_for('admin_dashboard') }}" class="nav-link text-white">
       Project Implementation
     </a>
   </li>
-
   <li class="nav-item">
     <a href="{{ url_for('add_project_summary') }}" class="nav-link text-white">
       Add Project
     </a>
   </li>
-
   <li class="nav-item">
     <a href="{{ url_for('project_summary_table') }}" class="nav-link text-white">
       Project Details
     </a>
   </li>
-
   <li class="nav-item">
     <a href="{{ url_for('project_summary') }}" class="nav-link text-white">
       Project Summary
     </a>
   </li>
+  <li class="nav-item">
+    <a href="{{ url_for('map_dashboard') }}" class="nav-link text-white">
+      Map
+    </a>
+  </li>
+  <li class="nav-item">
+    <a href="{{ url_for('graphical_dashboard') }}" class="nav-link text-white">
+      Graphical Dashboard
+    </a>
+  </li>
+  <li class="nav-item">
+    <a href="{{ url_for('update_project') }}" class="nav-link text-white">
+      Update Progress
+    </a>
+  </li>
+  <li class="nav-item">
+    <a href="{{ url_for('add_user') }}" class="nav-link text-success">
+      Add User
+    </a>
+  </li>
 
+{% elif role in ['ceo','cm','cs','sec','director'] %}
+  <!-- ✅ CEO/CM/CS/SEC/DIRECTOR SIDEBAR (ONLY 2 OPTIONS) -->
+  <li class="nav-item">
+    <a href="{{ url_for('admin_dashboard') }}" class="nav-link text-white">
+      Project Implementation
+    </a>
+  </li>
   <li class="nav-item">
     <a href="{{ url_for('map_dashboard') }}" class="nav-link text-white">
       Map
     </a>
   </li>
 
+{% elif role == 'user' %}
+  <!-- ✅ USER SIDEBAR -->
   <li class="nav-item">
-    <a href="{{ url_for('graphical_dashboard') }}" class="nav-link text-white">
-      Graphical Dashboard
-    </a>
-  </li>
-
-  <li class="nav-item">
-    <a href="{{ url_for('update_project') }}" class="nav-link text-white">
-      Update Progress
-    </a>
-  </li>
-
-  <li class="nav-item">
-    <a href="{{ url_for('add_director_page') }}" class="nav-link text-warning">
-      Add Director
-    </a>
-  </li>
-
-  <li class="nav-item">
-    <a href="{{ url_for('add_user_page') }}" class="nav-link text-success">
-      Add User
-    </a>
-  </li>
-
-{% elif session.get('user_role') == 'user' %}
-  <!-- ================= USER SIDEBAR ================= -->
-
-    <li class="nav-item">
     <a href="{{ url_for('update_project') }}" class="nav-link text-white">
       Update Progress
     </a>
@@ -196,13 +197,16 @@
       Add Project
     </a>
   </li>
-
-<li class="nav-item mt-3">
+  <li class="nav-item mt-3">
     <a href="{{ url_for('drafts_page') }}" class="nav-link text-warning d-flex justify-content-between align-items-center">
       📝 Drafts
       <span id="draftCountBadge" class="badge bg-danger">0</span>
     </a>
-</li>
+  </li>
+
+
+
+
 
 
 

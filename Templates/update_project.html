@@ -59,8 +59,29 @@
         </div>
       </div>
 
+      
+
+
+      
+
       <!-- ====================== 🔹 Project Form ====================== -->
       <form id="projectForm" method="POST" enctype="multipart/form-data">
+
+        
+         <div class="col-lg-3 col-md-4 col-sm-6">
+           <label class="form-label fw-semibold">Plant Type</label>
+           <select name="plant_type" id="plantTypeFilter" class="form-select">
+             <option value="">Select Plant Type</option>
+             <option value="RO">RO</option>
+             <option value="UF">UF</option>
+             <option value="MF">MF</option>
+             <option value="Markaz">Markaz</option>
+             <option value="Surface Water">Surface Water</option>
+             <option value="Source">Source</option>
+           </select>
+         </div>
+      
+
         <div id="projectFormContainer">
           <!-- Project form will be dynamically loaded here via JS -->
           <p class="text-muted">Select a project to edit its details...</p>
@@ -192,6 +213,12 @@ window.addEventListener("DOMContentLoaded", () => {
         projectForm.action = `/update_project/${projectId}`;
         const res = await fetch(`/get_project_data/${projectId}`);
         const project = await res.json();
+        // ---------------- Plant Type ----------------
+        const plantTypeSelect = document.getElementById("plantTypeFilter");
+        if (plantTypeSelect && project.plant_type) {
+            plantTypeSelect.value = project.plant_type;
+        }
+
         const attachments = project.attachments_list || [];
 
         if(project.category.toLowerCase() === "cluster") {

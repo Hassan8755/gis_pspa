@@ -77,72 +77,69 @@ def index():
 # ---------------- Register User ----------------
 
 @app.route("/add_user", methods=["GET", "POST"])
-def add_user_page():
-    # ✅ Only admin
+def add_user():
     if session.get("user_role") != "admin":
-        flash("Unauthorized access!", "danger")
+        flash("Unauthorized", "danger")
         return redirect(url_for("index"))
 
     if request.method == "POST":
-        username = request.form.get("username").strip()
-        password = request.form.get("password").strip()
+        username = request.form.get("username")
+        password = request.form.get("password")
+        role = request.form.get("role")
 
-        if not username or not password:
-            flash("Username and password required!", "danger")
-            return render_template("add_user.html")
-
-        hashed_pass = generate_password_hash(password)
+        hashed = generate_password_hash(password)
 
         conn = get_db_connection()
         cur = conn.cursor()
-        cur.execute(
-            "INSERT INTO users (username, password, role) VALUES (%s, %s, 'user')",
-            (username, hashed_pass)
-        )
+        cur.execute("""
+            INSERT INTO users (username, password, role)
+            VALUES (%s, %s, %s)
+        """, (username, hashed, role))
         conn.commit()
         cur.close()
         conn.close()
 
-        flash("User added successfully!", "success")
+        flash("User created successfully", "success")
         return redirect(url_for("admin_dashboard"))
 
     return render_template("add_user.html")
 
 
+
 # ---------------------- USER LOGIN ----------------------
-@app.route("/user_login", methods=["GET", "POST"])
-def user_login():
-    if request.method == "POST":
-        username = request.form["username"].strip()
-        password = request.form["password"].strip()
+# @app.route("/user_login", methods=["GET", "POST"])
+# def user_login():
+#     if request.method == "POST":
+#         username = request.form["username"].strip()
+#         password = request.form["password"].strip()
 
-        conn = get_db_connection()
-        cur = conn.cursor(dictionary=True)
-        cur.execute("SELECT * FROM users WHERE username=%s", (username,))
-        user = cur.fetchone()
-        cur.close()
-        conn.close()
+#         conn = get_db_connection()
+#         cur = conn.cursor(dictionary=True)
+#         cur.execute("SELECT * FROM users WHERE username=%s", (username,))
+#         user = cur.fetchone()
+#         cur.close()
+#         conn.close()
 
-        if user and check_password_hash(user["password"], password):
+#         if user and check_password_hash(user["password"], password):
 
-            session["user_id"] = user["id"]
-            session["username"] = user["username"]
+#             session["user_id"] = user["id"]
+#             session["username"] = user["username"]
 
-            # ⭐ CONSISTENT KEYS: set both to keep old & new checks happy
-            session["role"] = "user"
-            session["user_role"] = "user"
+#             # ⭐ CONSISTENT KEYS: set both to keep old & new checks happy
+#             session["role"] = "user"
+#             session["user_role"] = "user"
 
-            # ⭐ Load permissions
-            session["permissions"] = load_user_permissions(user["id"])
+#             # ⭐ Load permissions
+#             session["permissions"] = load_user_permissions(user["id"])
 
-            session.permanent = True
+#             session.permanent = True
 
-            flash("Login successful!", "success")
-            return redirect(url_for("admin_dashboard"))
+#             flash("Login successful!", "success")
+#             return redirect(url_for("admin_dashboard"))
 
-        flash("Invalid username or password!", "danger")
+#         flash("Invalid username or password!", "danger")
 
-    return render_template("user_login.html")
+#     return render_template("user_login.html")
 
 
 
@@ -320,71 +317,105 @@ def admin_login():
     return render_template("admin_login.html")
 
 
-from werkzeug.security import generate_password_hash
+# from werkzeug.security import generate_password_hash
 
-@app.route("/add_director", methods=["GET", "POST"])
-def add_director_page():
+# @app.route("/add_director", methods=["GET", "POST"])
+# def add_director_page():
 
-    # ✅ Security check
-    if session.get("user_role") != "admin":
-        flash("Unauthorized access!", "danger")
-        return redirect(url_for("index"))
+#     # ✅ Security check
+#     if session.get("user_role") != "admin":
+#         flash("Unauthorized access!", "danger")
+#         return redirect(url_for("index"))
 
+#     if request.method == "POST":
+#         username = request.form.get("username")
+#         password = request.form.get("password")
+
+#         hashed_password = generate_password_hash(password)
+
+#         conn = get_db_connection()
+#         cur = conn.cursor()
+
+#         cur.execute("""
+#             INSERT INTO users (username, password, role)
+#             VALUES (%s, %s, 'director')
+#         """, (username, hashed_password))
+
+#         conn.commit()
+#         cur.close()
+#         conn.close()
+
+#         flash("Director added successfully!", "success")
+#         return redirect(url_for("admin_dashboard"))
+
+#     return render_template("add_director.html")
+
+
+# @app.route("/director_login", methods=["GET", "POST"])
+# def director_login():
+
+#     if request.method == "POST":
+
+#         username = request.form.get("username")
+#         password = request.form.get("password")
+
+#         conn = get_db_connection()
+#         cur = conn.cursor(dictionary=True)
+
+     
+#         cur.execute(
+#             "SELECT * FROM users WHERE username=%s AND role='director'",
+#             (username,)
+#         )
+
+#         user = cur.fetchone()
+
+#         if user and check_password_hash(user["password"], password):
+#             session["user_id"] = user["id"]
+#             session["username"] = user["username"]
+#             session["user_role"] = "director"
+
+#             return redirect(url_for("admin_dashboard"))  # ya admin_dashboard
+
+#         flash("Invalid Director Login!", "danger")
+
+#     return render_template("director_login.html")
+
+# ---------------- Common  admin or user Dashboard----------------
+@app.route("/login", methods=["GET", "POST"])
+def login():
     if request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
-
-        hashed_password = generate_password_hash(password)
-
-        conn = get_db_connection()
-        cur = conn.cursor()
-
-        cur.execute("""
-            INSERT INTO users (username, password, role)
-            VALUES (%s, %s, 'director')
-        """, (username, hashed_password))
-
-        conn.commit()
-        cur.close()
-        conn.close()
-
-        flash("Director added successfully!", "success")
-        return redirect(url_for("admin_dashboard"))
-
-    return render_template("add_director.html")
-
-
-@app.route("/director_login", methods=["GET", "POST"])
-def director_login():
-
-    if request.method == "POST":
-
-        username = request.form.get("username")
-        password = request.form.get("password")
+        username = request.form.get("username").strip()
+        password = request.form.get("password").strip()
 
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
-
-     
-        cur.execute(
-            "SELECT * FROM users WHERE username=%s AND role='director'",
-            (username,)
-        )
-
+        cur.execute("SELECT * FROM users WHERE username=%s", (username,))
         user = cur.fetchone()
+        cur.close()
+        conn.close()
 
-        if user and check_password_hash(user["password"], password):
+        if not user:
+            flash("User not found", "danger")
+            return redirect(url_for("login"))
+
+        if check_password_hash(user["password"], password):
+
+            # ✅ LOGIN IDENTIFICATION
             session["user_id"] = user["id"]
             session["username"] = user["username"]
-            session["user_role"] = "director"
+            session["role"] = user["role"]
+            session["user_role"] = user["role"]
+            session.permanent = True
 
-            return redirect(url_for("admin_dashboard"))  # ya admin_dashboard
+            # ✅ ROLE BASED REDIRECT
+            if user["role"] in ["ceo", "cm", "cs", "sec", "director", "user"]:
+                return redirect(url_for("admin_dashboard"))
 
-        flash("Invalid Director Login!", "danger")
+        flash("Invalid password", "danger")
+        return redirect(url_for("login"))
 
-    return render_template("director_login.html")
-
-# ---------------- Common  admin or user Dashboard----------------
+    return render_template("login.html")
 
 @app.route("/admin_dashboard")
 def admin_dashboard():

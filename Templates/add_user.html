@@ -1,22 +1,33 @@
 {% extends "base.html" %}
 {% block content %}
 
-<div class="container mt-4">
-  <h3>Add User</h3>
 
-  <form method="POST">
-    <div class="mb-3">
-      <label>Username</label>
-      <input type="text" name="username" class="form-control" required>
+<div class="container mt-5">
+    <div class="col-md-5 mx-auto">
+        <div class="card p-4 shadow">
+            <h4 class="mb-3 text-center">Add User</h4>
+
+            <form method="POST">
+                <input name="username" class="form-control mb-2"
+                       placeholder="Username" required>
+
+                <input name="password" type="password" class="form-control mb-2"
+                       placeholder="Password" required>
+
+                <select name="role" class="form-control mb-3" required>
+                    <option value="">Select Role</option>
+                    <option value="ceo">CEO</option>
+                    <option value="cm">CM</option>
+                    <option value="cs">CS</option>
+                    <option value="sec">SEC</option>
+                    <option value="director">Director</option>
+                    <option value="user">User</option>
+                </select>
+
+                <button class="btn btn-success w-100">Create User</button>
+            </form>
+        </div>
     </div>
-
-    <div class="mb-3">
-      <label>Password</label>
-      <input type="password" name="password" class="form-control" required>
-    </div>
-
-    <button class="btn btn-success">Create User</button>
-  </form>
 </div>
 
 {% endblock %}

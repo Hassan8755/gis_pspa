@@ -70,10 +70,13 @@
           <p class="text-center text-muted mb-4">Welcome to the Dashboard System</p>
 
          <div class="d-grid gap-3">
-    <a href="{{ url_for('admin_login') }}" class="btn btn-danger btn-lg">Admin Login</a>
-    <a href="{{ url_for('director_login') }}" class="btn btn-warning btn-lg">Director Login</a>
-   
-    <a href="{{ url_for('user_login') }}" class="btn btn-primary btn-lg">User Login</a>
+               <a href="{{ url_for('admin_login') }}" class="btn btn-danger btn-lg">
+        Admin Login
+    </a>
+
+    <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg">
+        Login (CEO / CM / CS / SEC / Director / User)
+    </a>
     
 </div>
 
