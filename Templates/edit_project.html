@@ -295,7 +295,7 @@ form.addEventListener('submit', e => {
     <div class="col-md-6">
       <div class="card p-3 h-100 shadow-sm">
         <h6 class="fw-bold">
-          Civil Work – <span id="civilTotal">0%</span> / 65%
+          Civil Work – <span id="civilTotal">0%</span> / 55%
         </h6>
 
         {% for i, label, percent in [
@@ -356,24 +356,60 @@ form.addEventListener('submit', e => {
         <hr>
 
         <!-- Extra -->
-        <div class="d-flex gap-4">
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox"
-                   name="fp_installed"
-                   {% if project.fp_installed %}checked{% endif %}>
-            <label class="form-check-label">WFP (20%)</label>
-          </div>
+        <hr>
+        <h6 class="fw-bold">FP Installation – <span id="fpTotal">0%</span> / 30%</h6>
 
-        <!-- Solar (float value, e.g., 5%) -->
-         <div class="form-check">
-             <input class="form-check-input" type="checkbox"
-                    name="solar"
-                    value="5"
-                    {% if project.solar == 5.00 %}checked{% endif %}>
-             <label class="form-check-label">Solar (5%)</label>
-         </div>
+        <div class="form-check">
+         <input class="form-check-input fpCheck"
+                type="checkbox"
+                name="fp_1"
+                data-percent="10"
+                {% if project.fp_1 > 0 %}checked{% endif %}>
+         <label class="form-check-label">Shift to Site (33.3%)</label>
+       </div>
+       
+       <div class="form-check">
+         <input class="form-check-input fpCheck"
+                type="checkbox"
+                name="fp_2"
+                data-percent="20"
+                {% if project.fp_2 > 0 %}checked{% endif %}>
+         <label class="form-check-label">Installation (66.7%)</label>
+       </div>
+
+        <hr>
+        <h6 class="fw-bold">Solar – <span id="solarTotal">0%</span> / 5%</h6>
+        
+        <div class="form-check">
+          <input class="form-check-input solarCheck"
+                 type="checkbox"
+                 name="solar_1"
+                 data-percent="1"
+                 {% if project.solar_1 > 0 %}checked{% endif %}>
+          <label class="form-check-label">Shift to Site (20%)</label>
+        </div>
+        
+        <div class="form-check">
+          <input class="form-check-input solarCheck"
+                 type="checkbox"
+                 name="solar_2"
+                 data-percent="2"
+                 {% if project.solar_2 > 0 %}checked{% endif %}>
+          <label class="form-check-label">Frame Structure Development (40%)</label>
+        </div>
+
+<div class="form-check">
+  <input class="form-check-input solarCheck"
+         type="checkbox"
+         name="solar_3"
+         data-percent="2"
+         {% if project.solar_3 > 0 %}checked{% endif %}>
+  <label class="form-check-label">Installation (40%)</label>
+</div>
 
 
+
+     <hr>
 
           <div class="form-check">
             <input class="form-check-input" type="checkbox"
@@ -511,7 +547,7 @@ form.addEventListener('submit', e => {
   document.addEventListener("DOMContentLoaded", function () {
 
     const checkboxes = [
-        {id: 'fpInstalled', percent: 20, displayId: 'fpPercentage'},
+        
         {id: 'solarAvailable', percent: 5, displayId: 'solarPercentage'},
         {id: 'commissioned', percent: 5, displayId: 'commissionedPercentage'}
     ];
@@ -586,6 +622,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
 });
 </script>
+
+<script>
+function updateTotal(className, displayId) {
+  let total = 0;
+  document.querySelectorAll("." + className).forEach(cb => {
+    if (cb.checked) total += parseFloat(cb.dataset.percent);
+  });
+  document.getElementById(displayId).innerText = total.toFixed(2) + "%";
+}
+
+document.querySelectorAll(".solarCheck").forEach(cb =>
+  cb.addEventListener("change", () => updateTotal("solarCheck","solarTotal"))
+);
+
+document.querySelectorAll(".fpCheck").forEach(cb =>
+  cb.addEventListener("change", () => updateTotal("fpCheck","fpTotal"))
+);
+
+// Initial load
+updateTotal("solarCheck","solarTotal");
+updateTotal("fpCheck","fpTotal");
+</script>
+
 
 
 

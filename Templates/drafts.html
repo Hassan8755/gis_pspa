@@ -28,8 +28,14 @@ const STANDALONE_ELECTRICITY = [
   "electricity_1","electricity_2","electricity_3"
 ];
 
+const STANDALONE_FP = [
+  "fp_1","fp_2"
+];
+const STANDALONE_SOLAR = [
+  "solar_1","solar_2","solar_3"
+];
 const STANDALONE_OTHER = [
-  "fp_installed","solar_done","commissioned"
+  "commissioned"
 ];
 
 // ======================= RENDER DRAFT LIST ======================
@@ -96,15 +102,20 @@ function sendDraft(key) {
       if (!(f in data)) data[f] = "0";
     });
 
-    STANDALONE_OTHER.forEach(f => {
-      if (!(f in data)) data[f] = "0";
-    });
+  // ---------- FP ----------
+STANDALONE_FP.forEach(f => {
+  if (!(f in data)) data[f] = "0";
+});
 
-    // 🔥 FINAL SOLAR FIX (DON'T KILL CHECKED VALUE)
-    data["solar_done"] =
-      ["on", "1", 1, true, "true"].includes(data["solar_done"])
-        ? "on"
-        : "0";
+// ---------- SOLAR ----------
+STANDALONE_SOLAR.forEach(f => {
+  if (!(f in data)) data[f] = "0";
+});
+
+// ---------- OTHER ----------
+STANDALONE_OTHER.forEach(f => {
+  if (!(f in data)) data[f] = "0";
+});
   }
 
   // ================= SEND TO SERVER =================

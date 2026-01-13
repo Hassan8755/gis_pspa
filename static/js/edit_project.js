@@ -63,7 +63,7 @@ updateElectricTotal(); // init
 // -------------------------------
 // Civil Work Code
 // -------------------------------
-const TOTAL_CIVIL = 65; // Total Civil Work %
+const TOTAL_CIVIL = 55; // Total Civil Work %
 const checkboxes = document.querySelectorAll('.civilCheck');
 const totalDisplay = document.getElementById('civilTotal');
 

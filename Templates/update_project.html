@@ -274,8 +274,9 @@ window.addEventListener("DOMContentLoaded", () => {
             const civilPerc = [10,15,5,20,20,10,10,10];
             const elecNames = ["1. Internal Electrification","2. Transformer","3. Provision of Meters"];
             const elecPerc = [25,50,25];
-            const fpPercent = 20, solarPercent = 5, commPercent = 5;
+            const fpPercent = [10,20], solarPercent = 5, commPercent = 5;
 
+            // -------- Standalone Form (full calculation) --------
             projectFormContainer.innerHTML = `
                 <h5 class="text-primary mb-3">🖼️ Project Images (max 3)</h5>
                 <input type="file" name="images" id="imagesInput" class="form-control mb-3" multiple accept="image/*">
@@ -285,17 +286,17 @@ window.addEventListener("DOMContentLoaded", () => {
                         <img src="/static/uploads/divisions/${project.division}/${img}" class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;">
                     </div>`).join("")}
                 </div>
-
+            
                 <h5 class="text-primary mb-3">📊 Project Progress</h5>
-
+            
                 <div class="card p-3 mb-3">
-                    <h6>Civil Work – <span id="civilTotal">0%</span> / 65%</h6>
+                    <h6>Civil Work – <span id="civilTotal">0%</span> / 55%</h6>
                     ${civilNames.map((name,i)=>`<div class="form-check">
                         <input class="form-check-input civilCheck" type="checkbox" name="civil_work_${i+1}" value="1" data-percent="${civilPerc[i]}" ${project[`civil_work_${i+1}`]>0?"checked":""}>
                         <label class="form-check-label">${name}</label>
                     </div>`).join("")}
                 </div>
-
+            
                 <div class="card p-3 mb-3">
                     <h6>Electricity – <span id="electricTotal">0%</span> / 5%</h6>
                     ${elecNames.map((name,i)=>`<div class="form-check">
@@ -303,38 +304,83 @@ window.addEventListener("DOMContentLoaded", () => {
                         <label class="form-check-label">${name}</label>
                     </div>`).join("")}
                 </div>
-
-                <div class="d-flex gap-4">
+            
+                <!-- New Card: FP Installation -->
+                <div class="card p-3 mb-3">
+                    <h6>FP Installation – <span id="fpTotal">0%</span> / 30%</h6>
                     <div class="form-check">
-                        <input class="form-check-input fpCheck" type="checkbox" name="fp_installed" value="1" ${project.fp_installed>0?"checked":""}>
-                        <label class="form-check-label">WFP</label>
-                        <span id="fpP">${project.fp_installed>0?fpPercent:0}%</span>
+                        <input class="form-check-input fpCheck" type="checkbox" name="fp_1" data-percent="10" ${project.fp_1>0?"checked":""}>
+                        <label class="form-check-label">Shift to Site </label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input solarCheck" type="checkbox" name="solar_done" value="1" ${project.solar>0?"checked":""}>
-                        <label class="form-check-label">Solar</label>
-                        <span id="solarP">${project.solar>0?solarPercent:0}%</span>
+                        <input class="form-check-input fpCheck" type="checkbox" name="fp_2" data-percent="20" ${project.fp_2>0?"checked":""}>
+                        <label class="form-check-label">Installation </label>
                     </div>
+                </div>
+            
+                <!-- New Card: Solar Installation -->
+                <div class="card p-3 mb-3">
+                    <h6>Solar Installation – <span id="solarTotal">0%</span> / 5%</h6>
+                    <div class="form-check">
+                        <input class="form-check-input solarCheck" type="checkbox" name="solar_1" data-percent="1" ${project.solar_1>0?"checked":""}>
+                        <label class="form-check-label">Shift to Site (20%)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input solarCheck" type="checkbox" name="solar_2" data-percent="2" ${project.solar_2>0?"checked":""}>
+                        <label class="form-check-label">Frame Structure Development (40%)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input solarCheck" type="checkbox" name="solar_3" data-percent="2" ${project.solar_3>0?"checked":""}>
+                        <label class="form-check-label">Installation (40%)</label>
+                    </div>
+                </div>
+            
+                <!-- New Card: Commissioned -->
+                <div class="card p-3 mb-3">
+                    <h6>Commissioned – <span id="commP">${project.commissioned>0?commPercent:0}%</span></h6>
                     <div class="form-check">
                         <input class="form-check-input commCheck" type="checkbox" name="commissioned" value="1" ${project.commissioned>0?"checked":""}>
                         <label class="form-check-label">Commissioned</label>
-                        <span id="commP">${project.commissioned>0?commPercent:0}%</span>
                     </div>
                 </div>
             `;
 
-            function calc() {
-                let civil=0, elec=0;
-                document.querySelectorAll(".civilCheck").forEach(c=>{ if(c.checked) civil+=+c.dataset.percent; });
+
+            function updateStandaloneTotals() {
+                let civil = 0, electric = 0, fp = 0, solar = 0, comm = 0;
+            
+                document.querySelectorAll(".civilCheck").forEach(cb => {
+                    if(cb.checked) civil += parseFloat(cb.dataset.percent) || 0;
+                });
                 document.getElementById("civilTotal").innerText = civil + "%";
-                document.querySelectorAll(".electricCheck").forEach(e=>{ if(e.checked) elec+=+e.dataset.percent; });
-                document.getElementById("electricTotal").innerText = elec + "%";
-                document.getElementById("fpP").innerText = document.querySelector(".fpCheck").checked?fpPercent+"%":"0%";
-                document.getElementById("solarP").innerText = document.querySelector(".solarCheck").checked?solarPercent+"%":"0%";
-                document.getElementById("commP").innerText = document.querySelector(".commCheck").checked?commPercent+"%":"0%";
+            
+                document.querySelectorAll(".electricCheck").forEach(cb => {
+                    if(cb.checked) electric += parseFloat(cb.dataset.percent) || 0;
+                });
+                document.getElementById("electricTotal").innerText = electric + "%";
+            
+                document.querySelectorAll(".fpCheck").forEach(cb => {
+                    if(cb.checked) fp += parseFloat(cb.dataset.percent) || 0;
+                });
+                document.getElementById("fpTotal").innerText = fp + "%";
+            
+                document.querySelectorAll(".solarCheck").forEach(cb => {
+                    if(cb.checked) solar += parseFloat(cb.dataset.percent) || 0;
+                });
+                document.getElementById("solarTotal").innerText = solar + "%";
+            
+                const commCheck = document.querySelector("input[name='commissioned']");
+                if(commCheck && commCheck.checked) comm = 5; // aapka commPercent
+    document.querySelector("#commP") ? document.querySelector("#commP").innerText = comm + "%" : null;
             }
-            document.querySelectorAll(".civilCheck, .electricCheck, .fpCheck, .solarCheck, .commCheck").forEach(cb=>cb.addEventListener("change", calc));
-            calc();
+            
+            // Apply to all checkboxes
+            document.querySelectorAll(".civilCheck, .electricCheck, .fpCheck, .solarCheck, input[name='commissioned']")
+            .forEach(cb => cb.addEventListener("change", updateStandaloneTotals));
+            
+            // Initial run to show DB values
+            updateStandaloneTotals();
+
         }
 
         // ---------------- IMAGE PREVIEW LOGIC ----------------
@@ -430,7 +476,29 @@ function fileToBase64(file){
 }
 </script>
 
+<!-- ==== code start of solar and fp installad java ====-->
+<script>
+function updateTotal(className, displayId) {
+ let total = 0;
+ document.querySelectorAll("." + className).forEach(cb => {
+   if (cb.checked) total += parseFloat(cb.dataset.percent);
+ });
+ 
+ document.getElementById(displayId).innerText = total.toFixed(2) + "%";
+}
 
+document.querySelectorAll(".fpCheck").forEach(cb =>
+ cb.addEventListener("change", () => updateTotal("fpCheck","fpTotal"))
+);
+
+document.querySelectorAll(".solarCheck").forEach(cb =>
+ cb.addEventListener("change", () => updateTotal("solarCheck","solarTotal"))
+);
+
+// initial
+updateTotal("fpCheck","fpTotal");
+updateTotal("solarCheck","solarTotal");
+</script>
 
 
 
