@@ -630,6 +630,89 @@ def admin_dashboard():
         username=session.get("username")
     )
 
+def f(v):
+    try:
+        return float(v)
+    except:
+        return 0.0
+def calc_standalone(p):
+    civil = sum(f(p.get(f"civil_work_{i}")) for i in range(1, 9))
+    electric = sum(f(p.get(f"electricity_{i}")) for i in range(1, 4))
+    fp = f(p.get("fp_installed"))
+    solar = f(p.get("solar"))
+    comm = f(p.get("commissioned"))
+
+    return round(civil + electric + fp + solar + comm, 1)
+
+
+def calc_cluster(p):
+    return round(
+        sum(f(p.get(f"cluster_civil_{i}")) for i in range(1, 10)) +
+        sum(f(p.get(f"cluster_ohr_{i}")) for i in range(1, 6)) +
+        sum(f(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4)) +
+        sum(f(p.get(f"cluster_markaz_{i}")) for i in range(1, 9)) +
+        sum(f(p.get(f"cluster_electricity_{i}")) for i in range(1, 4)) +
+        f(p.get("fp_installed")) +
+        f(p.get("solar_availability")) +
+        f(p.get("cluster_commissioning")),
+        1
+    )
+@app.route("/district_sites/<district>")
+@login_required
+def district_sites(district):
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    try:
+        cur.execute("""
+            SELECT
+                id,
+                name,
+                district,
+                category,
+
+                civil_work_1, civil_work_2, civil_work_3, civil_work_4,
+                civil_work_5, civil_work_6, civil_work_7, civil_work_8,
+                electricity_1, electricity_2, electricity_3,
+                fp_installed,
+                solar,
+                commissioned,
+
+                cluster_civil_1, cluster_civil_2, cluster_civil_3, cluster_civil_4,
+                cluster_civil_5, cluster_civil_6, cluster_civil_7, cluster_civil_8, cluster_civil_9,
+                cluster_ohr_1, cluster_ohr_2, cluster_ohr_3, cluster_ohr_4, cluster_ohr_5,
+                cluster_pipeline_1, cluster_pipeline_2, cluster_pipeline_3,
+                cluster_markaz_1, cluster_markaz_2, cluster_markaz_3, cluster_markaz_4,
+                cluster_markaz_5, cluster_markaz_6, cluster_markaz_7, cluster_markaz_8,
+                cluster_electricity_1, cluster_electricity_2, cluster_electricity_3,
+                cluster_commissioning
+            FROM project_summary_table
+            WHERE TRIM(LOWER(district)) = TRIM(LOWER(%s))
+        """, (district,))
+
+        rows = cur.fetchall() or []
+
+        result = []
+        for r in rows:
+            progress = (
+                calc_standalone(r)
+                if r["category"].lower() == "stand alone"
+                else calc_cluster(r)
+            )
+
+            result.append({
+                "id": r["id"],
+                "name": r["name"],
+                "category": r["category"],
+                "progress": progress,
+                "raw": r
+            })
+
+        return jsonify(result)
+
+    finally:
+        cur.close()
+        conn.close()
 
 
 @app.route("/zone_progress_data")

@@ -540,7 +540,15 @@ function loadProgress(url, tableBodyId, modalId, key) {
       data[key].forEach(r => {
         tbody.insertAdjacentHTML("beforeend", `
           <tr>
-            <td>${r[key.slice(0, -1)] || r.zone || r.district || r.package || r.contractor}</td>
+            <td>
+              ${key === "districts"
+                ? `<a href="#" class="district-link" data-district="${r.district}">
+                     ${r.district}
+                   </a>`
+                : (r.zone || r.package || r.contractor)
+              }
+            </td>
+
             <td>${r.completed}</td>
             <td>${r.in_progress}</td>
             <td>${r.on_hold}</td>
@@ -678,3 +686,55 @@ document.getElementById("nextPage").addEventListener("click", () => {
     renderTable();
   }
 });
+
+
+// Card click events district code start
+document.addEventListener("click", function (e) {
+  if (e.target.classList.contains("district-link")) {
+    e.preventDefault();
+    const district = e.target.dataset.district;
+    loadDistrictSites(district);
+  }
+});
+
+function loadDistrictSites(district) {
+  fetch(`/district_sites/${district}`)
+    .then(res => res.json())
+    .then(data => {
+      const tbody = document.querySelector("#siteTable tbody");
+      tbody.innerHTML = "";
+
+      data.forEach((site, index) => {   // <-- index added here
+        tbody.innerHTML += `
+          <tr>
+            <td>${index + 1}</td>      <!-- Serial Number -->
+            <td>${site.name}</td>
+            <td>${site.category}</td>
+            <td>${site.progress}%</td>
+            <td>
+             <button class="btn btn-sm btn-primary"
+                      onclick="window.location.href='/project/${site.id}'">
+                View
+              </button>
+
+            </td>
+          </tr>
+        `;
+      });
+
+      new bootstrap.Modal(document.getElementById("siteModal")).show();
+    });
+}
+
+function showProgress(progressData) {
+  let html = "";
+  progressData.forEach(p => {
+    html += `<li>${p.label} : ${p.percent}%</li>`;
+  });
+
+  Swal.fire({
+    title: "Site Progress Detail",
+    html: `<ul class="text-start">${html}</ul>`
+  });
+}
+// Card click events district code end

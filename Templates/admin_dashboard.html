@@ -56,6 +56,18 @@
 .project-card:hover .rounded-circle {
     transform: scale(1.1);
 }
+
+.district-link {
+  color: inherit;          /* normal text jaisa color */
+  text-decoration: none;   /* underline khatam */
+  cursor: pointer;         /* hand icon */
+  font-weight: 500;
+}
+
+.district-link:hover {
+  text-decoration: underline;   /* optional: sirf hover pe */
+}
+
 </style>
 <div class="container-fluid py-4">
 
@@ -377,6 +389,32 @@
             <!-- JS will insert rows here -->
           </tbody>
         </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="siteModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">District Sites</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <table class="table table-bordered text-center" id="siteTable">
+          <thead>
+            <tr>
+              <th>#</th>           <!-- Serial Number -->
+              <th>Site</th>
+              <th>Type</th>
+              <th>Progress %</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+
       </div>
     </div>
   </div>

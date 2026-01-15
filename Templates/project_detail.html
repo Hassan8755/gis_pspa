@@ -168,6 +168,193 @@
     </div>
   </div>
 </div>
+
+<div id="standaloneProgress" style="display:none; margin-top:30px;">
+  <h5 class="text-primary mb-3 border-bottom pb-2">📊 Standalone Project Progress</h5>
+  <div class="row g-3">
+    <!-- Civil Work -->
+    <div class="col-md-6">
+      <div class="card p-3 h-100 shadow-sm">
+        <h6 class="fw-bold">Civil Work – <span id="civilTotal">0%</span> / 55%</h6>
+        {% for i, label, percent in [
+          (1,"Site handed over to contractor",10),
+          (2,"Tubewell Boring",15),
+          (3,"Excavation till plinth level",5),
+          (4,"Brick work till roof",20),
+          (5,"Roof Concreting / Prefab",20),
+          (6,"Plastering and Flooring",10),
+          (7,"Fixtures / Gate / Fan",10),
+          (8,"Finishing / Injection well",10)
+        ] %}
+        {% if project['civil_work_' ~ i] %}
+        <div class="form-check">
+          <input class="form-check-input civilCheck" type="checkbox" name="civil_work_{{i}}" data-percent="{{percent}}" checked disabled>
+          <label class="form-check-label">{{ i }}. {{ label }} ({{ percent }}%)</label>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Electricity + FP + Solar + Commissioned -->
+    <div class="col-md-6">
+      <div class="card p-3 h-100 shadow-sm">
+
+        <h6 class="fw-bold">Electricity – <span id="electricTotal">0%</span> / 5%</h6>
+        {% for i, label, percent in [(1,"Internal Electrification",25),(2,"Transformer",50),(3,"Provision of Meters",25)] %}
+          {% if project['electricity_' ~ i] %}
+          <div class="form-check">
+            <input class="form-check-input electricCheck" type="checkbox" name="electricity_{{i}}" data-percent="{{percent}}" checked disabled>
+            <label class="form-check-label">{{ label }} ({{ percent }}%)</label>
+          </div>
+          {% endif %}
+        {% endfor %}
+
+        <hr>
+        <h6 class="fw-bold">FP Installation – <span id="fpTotal">0%</span> / 30%</h6>
+        {% for i, label, percent in [(1,"Shift to Site",10),(2,"Installation",20)] %}
+          {% if project['fp_' ~ i] %}
+          <div class="form-check">
+            <input class="form-check-input fpCheck" type="checkbox" name="fp_{{i}}" data-percent="{{percent}}" checked disabled>
+            <label class="form-check-label">{{ label }} ({{ percent }}%)</label>
+          </div>
+          {% endif %}
+        {% endfor %}
+
+        <hr>
+        <h6 class="fw-bold">Solar – <span id="solarTotal">0%</span> / 5%</h6>
+        {% for i, label, percent in [(1,"Shift to Site",1),(2,"Frame Structure Development",2),(3,"Installation",2)] %}
+          {% if project['solar_' ~ i] %}
+          <div class="form-check">
+            <input class="form-check-input solarCheck" type="checkbox" name="solar_{{i}}" data-percent="{{percent}}" checked disabled>
+            <label class="form-check-label">{{ label }} ({{ percent }}%)</label>
+          </div>
+          {% endif %}
+        {% endfor %}
+
+        <hr>
+        {% if project.commissioned %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="commissioned" checked disabled>
+          <label class="form-check-label">Commissioned (5%)</label>
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- Cluster Progress -->
+  <div id="clusterProgress" style="display:none; margin-top:30px;">
+  <h5 class="text-primary mb-3 border-bottom pb-2">📊 Cluster Project Progress</h5>
+
+  {% set cluster_blocks = [
+    ("Construction & Civil Work – 25%", [
+      ("Site handed over",1),("Excavation",1),("Brick work",5),
+      ("Roof",3),("Tubewell",3),("Solar Installation",5),
+      ("Water Treatment",5),("Plastering",1),("Fixtures",1)
+    ]),
+    ("OHR – 25%", [
+      ("Excavation & Preparation",5),
+      ("Foundation",5),
+      ("Structure",5),
+      ("Utilities",5),
+      ("Finishing",5)
+    ]),
+    ("Pipeline – 20%", [
+      ("Excavation",5),
+      ("Pipeline Installation",10),
+      ("Backfilling",5)
+    ]),
+    ("Markaz – 20%", [
+      ("Site Handed Over",1),
+      ("Excavation",5),
+      ("Brick Work",5),
+      ("Tank Installation",2),
+      ("Roof",3),
+      ("Plastering",2),
+      ("Fixtures",1),
+      ("Finishing",1)
+    ]),
+    ("Electrical – 5%", [
+      ("Internal Electrification",1.25),
+      ("Transformer",2.5),
+      ("Meters",1.25)
+    ]),
+    ("Testing & Commissioning – 5%", [
+      ("Testing & Commissioning Completed",5)
+    ])
+  ] %}
+
+  {% for title, items in cluster_blocks %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header bg-warning fw-bold">{{ title }}</div>
+    <div class="card-body">
+      {% for label, percent in items %}
+        {% set name_prefix = '' %}
+        {% if 'Civil' in title %} {% set name_prefix = 'cluster_civil_' %}
+        {% elif 'OHR' in title %} {% set name_prefix = 'cluster_ohr_' %}
+        {% elif 'Pipeline' in title %} {% set name_prefix = 'cluster_pipeline_' %}
+        {% elif 'Electrical' in title %} {% set name_prefix = 'cluster_electricity_' %}
+        {% elif 'Markaz' in title %} {% set name_prefix = 'cluster_markaz_' %}
+        {% elif 'Commissioning' in title %} {% set name_prefix = 'cluster_commissioning' %} {% endif %}
+
+        {% set field_name = name_prefix ~ (loop.index if 'Commissioning' not in title else '') %}
+
+        {% if project[field_name] %}
+        <div class="form-check">
+          <input class="form-check-input clusterCheck" type="checkbox"
+                 name="{{ field_name }}" data-percent="{{ percent }}" checked disabled>
+          <label class="form-check-label">{{ loop.index }}. {{ label }} ({{ percent }}%)</label>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+  <script>
+document.addEventListener("DOMContentLoaded", function(){
+  const category = "{{ project.category|lower }}";
+
+  if(category === "stand alone"){
+    document.getElementById("standaloneProgress").style.display = "block";
+    document.getElementById("clusterProgress").style.display = "none";
+  } else if(category === "cluster"){
+    document.getElementById("standaloneProgress").style.display = "none";
+    document.getElementById("clusterProgress").style.display = "block";
+  }
+
+  // Standalone Calculation
+  function calcStandaloneProgress(){
+    let totalCivil=0, totalElectric=0, totalFP=0, totalSolar=0, totalComm=0;
+
+    document.querySelectorAll(".civilCheck").forEach(cb => { if(cb.checked) totalCivil += parseFloat(cb.dataset.percent); });
+    document.querySelectorAll(".electricCheck").forEach(cb => { if(cb.checked) totalElectric += parseFloat(cb.dataset.percent); });
+    document.querySelectorAll(".fpCheck").forEach(cb => { if(cb.checked) totalFP += parseFloat(cb.dataset.percent); });
+    document.querySelectorAll(".solarCheck").forEach(cb => { if(cb.checked) totalSolar += parseFloat(cb.dataset.percent); });
+    if(document.querySelector("input[name='commissioned']")?.checked) totalComm += 5;
+
+    document.getElementById("civilTotal").innerText = totalCivil.toFixed(1) + "%";
+    document.getElementById("electricTotal").innerText = totalElectric.toFixed(1) + "%";
+    document.getElementById("fpTotal").innerText = totalFP.toFixed(1) + "%";
+    document.getElementById("solarTotal").innerText = totalSolar.toFixed(1) + "%";
+  }
+  calcStandaloneProgress();
+
+  // Cluster Calculation
+  function calcClusterProgress(){
+    let total=0;
+    document.querySelectorAll(".clusterCheck").forEach(cb=>{
+      if(cb.checked) total += parseFloat(cb.dataset.percent);
+    });
+    document.getElementById("clusterTotal").innerText = total.toFixed(1) + "%";
+  }
+  calcClusterProgress();
+});
+</script>
   <!-- ✅ Confirm + Update Popup Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script>
