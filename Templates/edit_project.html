@@ -145,8 +145,9 @@
             <label class="form-label fw-semibold">Solar Availability</label>
             <select name="solar_availability" class="form-select">
               <option value="">Select</option>
-              <option value="Yes" {% if project.solar_availability == "Yes" %}selected{% endif %}>Yes</option>
-              <option value="No" {% if project.solar_availability == "No" %}selected{% endif %}>No</option>
+            <option value="Yes" {% if project.solar_availability == 1 %}selected{% endif %}>Yes</option>
+            <option value="No" {% if project.solar_availability == 0 %}selected{% endif %}>No</option>
+
             </select>
           </div>
 

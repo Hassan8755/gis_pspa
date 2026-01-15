@@ -618,9 +618,28 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Filters
-  ["zoneFilter", "plantFilter", "districtFilter"].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", renderTable);
-  });
+ ["zoneFilter", "plantFilter", "districtFilter"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", () => {
+        const zone = document.getElementById("zoneFilter").value.toLowerCase() || "all";
+        const plant = document.getElementById("plantFilter").value.toLowerCase() || "all";
+        const district = document.getElementById("districtFilter").value.toLowerCase() || "all";
+
+        // Filter projects based on dropdown + currentStatus
+        filteredProjects = projects.filter(p => {
+            const matchStatus = currentStatus === "all" || (p.status && p.status.toLowerCase() === currentStatus.toLowerCase());
+            const matchZone = zone === "all" || (p.zone && p.zone.toLowerCase() === zone);
+            const matchPlant = plant === "all" || (p.plant_type && p.plant_type.toLowerCase() === plant);
+            const matchDistrict = district === "all" || (p.district && p.district.toLowerCase() === district);
+
+            return matchStatus && matchZone && matchPlant && matchDistrict;
+        });
+
+        currentPage = 1;          // reset to first page
+        renderTable();            // update table
+        showMarkers(currentStatus); // update map markers
+    });
+});
+
 
   // Progress cards
   document.getElementById("zoneProgressCard")

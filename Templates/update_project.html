@@ -290,7 +290,7 @@ window.addEventListener("DOMContentLoaded", () => {
                 <h5 class="text-primary mb-3">📊 Project Progress</h5>
             
                 <div class="card p-3 mb-3">
-                    <h6>Civil Work – <span id="civilTotal">0%</span> / 55%</h6>
+                    <h6>Civil Work – <span id="civilTotal"></span> </h6>
                     ${civilNames.map((name,i)=>`<div class="form-check">
                         <input class="form-check-input civilCheck" type="checkbox" name="civil_work_${i+1}" value="1" data-percent="${civilPerc[i]}" ${project[`civil_work_${i+1}`]>0?"checked":""}>
                         <label class="form-check-label">${name}</label>
@@ -298,7 +298,7 @@ window.addEventListener("DOMContentLoaded", () => {
                 </div>
             
                 <div class="card p-3 mb-3">
-                    <h6>Electricity – <span id="electricTotal">0%</span> / 5%</h6>
+                    <h6>Electricity – <span id="electricTotal"></span> </h6>
                     ${elecNames.map((name,i)=>`<div class="form-check">
                         <input class="form-check-input electricCheck" type="checkbox" name="electricity_${i+1}" value="1" data-percent="${elecPerc[i]}" ${project[`electricity_${i+1}`]>0?"checked":""}>
                         <label class="form-check-label">${name}</label>
@@ -307,7 +307,7 @@ window.addEventListener("DOMContentLoaded", () => {
             
                 <!-- New Card: FP Installation -->
                 <div class="card p-3 mb-3">
-                    <h6>FP Installation – <span id="fpTotal">0%</span> / 30%</h6>
+                    <h6>FP Installation – <span id="fpTotal"></span></h6>
                     <div class="form-check">
                         <input class="form-check-input fpCheck" type="checkbox" name="fp_1" data-percent="10" ${project.fp_1>0?"checked":""}>
                         <label class="form-check-label">Shift to Site </label>
@@ -320,24 +320,24 @@ window.addEventListener("DOMContentLoaded", () => {
             
                 <!-- New Card: Solar Installation -->
                 <div class="card p-3 mb-3">
-                    <h6>Solar Installation – <span id="solarTotal">0%</span> / 5%</h6>
+                    <h6>Solar Installation – <span id="solarTotal"></span> </h6>
                     <div class="form-check">
                         <input class="form-check-input solarCheck" type="checkbox" name="solar_1" data-percent="1" ${project.solar_1>0?"checked":""}>
-                        <label class="form-check-label">Shift to Site (20%)</label>
+                        <label class="form-check-label">Shift to Site </label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input solarCheck" type="checkbox" name="solar_2" data-percent="2" ${project.solar_2>0?"checked":""}>
-                        <label class="form-check-label">Frame Structure Development (40%)</label>
+                        <label class="form-check-label">Frame Structure Development </label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input solarCheck" type="checkbox" name="solar_3" data-percent="2" ${project.solar_3>0?"checked":""}>
-                        <label class="form-check-label">Installation (40%)</label>
+                        <label class="form-check-label">Installation</label>
                     </div>
                 </div>
             
                 <!-- New Card: Commissioned -->
                 <div class="card p-3 mb-3">
-                    <h6>Commissioned – <span id="commP">${project.commissioned>0?commPercent:0}%</span></h6>
+                    <h6>Commissioned – <span id="commP">${project.commissioned>0?commPercent:0}</span></h6>
                     <div class="form-check">
                         <input class="form-check-input commCheck" type="checkbox" name="commissioned" value="1" ${project.commissioned>0?"checked":""}>
                         <label class="form-check-label">Commissioned</label>
