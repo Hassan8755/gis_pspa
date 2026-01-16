@@ -630,6 +630,7 @@ def admin_dashboard():
         username=session.get("username")
     )
 
+# district wise site progress code start here
 def f(v):
     try:
         return float(v)
@@ -713,7 +714,7 @@ def district_sites(district):
     finally:
         cur.close()
         conn.close()
-
+# district wise site progress code end
 
 @app.route("/zone_progress_data")
 def zone_progress_data():
@@ -750,10 +751,14 @@ def district_progress_data():
     try:
         cur.execute("""
             SELECT district,
+
+                   COUNT(DISTINCT id) AS total_sites,
+
                    SUM(CASE WHEN LOWER(TRIM(status))='completed' THEN 1 ELSE 0 END) AS completed,
                    SUM(CASE WHEN LOWER(TRIM(status))='in progress' THEN 1 ELSE 0 END) AS in_progress,
-                   SUM(CASE WHEN LOWER(TRIM(status))='on hold' THEN 1 ELSE 0 END) AS on_hold,
+                   SUM(CASE WHEN LOWER(TRIM(status))='on hold site' THEN 1 ELSE 0 END) AS on_hold,
                    SUM(CASE WHEN LOWER(TRIM(status))='drop site' THEN 1 ELSE 0 END) AS drop_site
+
             FROM (
                 SELECT id, district, status FROM project_summary_table
                 UNION ALL
@@ -761,6 +766,7 @@ def district_progress_data():
                 UNION ALL
                 SELECT project_id AS id, district, 'On Hold Site' AS status FROM onhold_projects
             ) AS combined
+
             GROUP BY district
             ORDER BY district
         """)
@@ -770,7 +776,6 @@ def district_progress_data():
         conn.close()
 
     return {"districts": district_data}
-
 
 
 @app.route("/contractor_progress_data")
@@ -2470,6 +2475,32 @@ def db_projects_by_category():
 def update_project():
     return render_template("update_project.html")
 
+@app.route("/update_project_location", methods=["POST"])
+@login_required
+def update_project_location():
+    data = request.get_json()
+
+    project_id = data.get("project_id")
+    latitude = data.get("latitude")
+    longitude = data.get("longitude")
+
+    if not project_id:
+        return jsonify({"success": False})
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        UPDATE project_summary_table
+        SET latitude=%s, longitude=%s
+        WHERE id=%s
+    """, (latitude, longitude, project_id))
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    return jsonify({"success": True})
 
 
 

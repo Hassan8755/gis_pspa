@@ -548,7 +548,8 @@ function loadProgress(url, tableBodyId, modalId, key) {
                 : (r.zone || r.package || r.contractor)
               }
             </td>
-
+              <!-- 🔥 NEW COLUMN -->
+            <td class="fw-bold text-primary">${r.total_sites}</td>
             <td>${r.completed}</td>
             <td>${r.in_progress}</td>
             <td>${r.on_hold}</td>

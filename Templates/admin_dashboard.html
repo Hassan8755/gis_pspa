@@ -46,11 +46,12 @@
     filter: brightness(1.08); /* Slightly brighten */
 }
 /* Circle icon inside card */
-.project-card .rounded-circle {
+.card .rounded-circle {
     width: 60px;
     height: 60px;
-    transition: transform 0.2s ease;
+    border-radius: 50%;
 }
+
 
 /* Slight icon pop on hover */
 .project-card:hover .rounded-circle {
@@ -119,8 +120,9 @@
   <!-- 🔝 TOP ROW -->
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="card border-0 shadow-lg text-center h-100 project-card" 
-         data-status="all" style="background:linear-gradient(135deg,#667eea,#764ba2)">
+      <div class="card border-0 shadow-lg text-center h-100"
+            style="background:linear-gradient(135deg,#667eea,#764ba2)">
+
         <div class="card-body text-white p-3">
           <div class="rounded-circle bg-white d-flex align-items-center justify-content-center mx-auto mb-3">
             <i class="bi bi-building fs-4 text-primary"></i>
@@ -379,12 +381,14 @@
           <thead class="table-light">
             <tr>
               <th>District</th>
+              <th>Total Sites</th>   <!-- 🔥 NEW -->
               <th>Completed</th>
               <th>In Progress</th>
               <th>On Hold</th>
               <th>Drop Site</th>
             </tr>
           </thead>
+
           <tbody>
             <!-- JS will insert rows here -->
           </tbody>
@@ -415,6 +419,7 @@
           <tbody></tbody>
         </table>
 
+        
       </div>
     </div>
   </div>
