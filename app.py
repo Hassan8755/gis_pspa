@@ -2806,7 +2806,7 @@ def save_project_update(project_id):
         ALLOWED_EXT = {"jpg", "jpeg", "png"}
         
         # 🔴 IMPORTANT: Flask ko 413 handle karne do
-        app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10MB total request
+        app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 10MB total request
         
         division = update_data.get("division") or project.get("division")
         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
@@ -2884,6 +2884,11 @@ def save_project_update(project_id):
 
     return redirect(url_for("update_project", project_id=project_id))
 
+from werkzeug.exceptions import RequestEntityTooLarge
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_file_too_large(e):
+    return jsonify({"error": "File too large"}), 413
 
 @app.route("/send_draft/<int:project_id>", methods=["POST"])
 def send_draft(project_id):

@@ -240,6 +240,8 @@
           </th>
 
           <th>Status</th>
+          <th>Progress (%)</th>
+
         </tr>
       </thead>
 
@@ -263,6 +265,9 @@
           <td>{{ p.latitude }}</td>
           <td>{{ p.plant_type }}</td>
           <td>{{ p.status }}</td>
+          <td>
+            {{ p.progress_percent }}%
+          </td>
         </tr>
         {% endfor %}
         </tbody>
