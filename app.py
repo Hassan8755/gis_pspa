@@ -2799,37 +2799,72 @@ def save_project_update(project_id):
         update_data["validated_at"] = now
 
         # ---------------- IMAGE UPLOAD ----------------
+        # ---------------- IMAGE UPLOAD (FIXED) ----------------
+
         MAX_FILES = 3
-        MAX_FILE_SIZE = 1 * 1024 * 1024
+        MAX_FILE_SIZE = 1 * 1024 * 1024  # 1MB per image
+        ALLOWED_EXT = {"jpg", "jpeg", "png"}
+        
+        # 🔴 IMPORTANT: Flask ko 413 handle karne do
+        app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10MB total request
+        
         division = update_data.get("division") or project.get("division")
         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
         os.makedirs(upload_folder, exist_ok=True)
-
+        
         existing_images = json.loads(project.get("attachments") or "[]")
         new_images = []
-        has_new = any(f.filename for f in files)
-
+        
+        # check agar koi nayi image ayi hai
+        has_new = any(f and f.filename for f in files)
+        
         if has_new:
+        
+            # 🧹 purani images delete karo
             for img in existing_images:
-                try: os.remove(os.path.join(upload_folder, img))
-                except: pass
-
+                try:
+                    os.remove(os.path.join(upload_folder, img))
+                except Exception:
+                    pass
+        
             seq = 1
+        
             for file in files:
-                if not file.filename or len(new_images) >= MAX_FILES:
+        
+                if not file or not file.filename:
                     continue
-                if file.content_length > MAX_FILE_SIZE:
+        
+                if len(new_images) >= MAX_FILES:
+                    break
+        
+                # 📏 correct file size check
+                file.seek(0, os.SEEK_END)
+                size = file.tell()
+                file.seek(0)
+        
+                if size > MAX_FILE_SIZE:
                     flash(f"⚠️ {file.filename} exceeds 1MB", "warning")
                     continue
+        
+                # 🧾 extension validation
                 ext = file.filename.rsplit(".", 1)[-1].lower()
+                if ext not in ALLOWED_EXT:
+                    flash(f"⚠️ {file.filename} format not allowed", "warning")
+                    continue
+        
+                # 🏷️ safe filename
                 filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
                 file.save(os.path.join(upload_folder, filename))
+        
                 new_images.append(filename)
                 seq += 1
-
+        
             update_data["attachments"] = json.dumps(new_images)
+        
         else:
+            # koi nayi image nahi ayi → purani hi rehne do
             update_data["attachments"] = json.dumps(existing_images)
+
 
         # ---------------- SQL UPDATE ----------------
         set_clause = ", ".join([f"{k}=%s" for k in update_data])
