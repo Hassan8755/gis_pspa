@@ -270,7 +270,7 @@ window.addEventListener("DOMContentLoaded", () => {
             {label:"Meters", percent:1.25, name:"cluster_electricity_3"}
         ]},
         {title:"Testing & Commissioning – 5%", items:[
-            {label:"Testing & Commissioning Completed", percent:5, name:"cluster_commissioning"}
+            {label:"Testing &Commissioning", percent:5, name:"cluster_commissioning"}
         ]}
     ];
 
@@ -315,28 +315,31 @@ window.addEventListener("DOMContentLoaded", () => {
                     </div>`).join("")}
                 </div>
                 <h6 class="fw-bold text-end">Total Cluster Progress: <span id="clusterTotal">0%</span></h6>
-                <h5 class="text-primary mb-3 border-bottom pb-2">📊 Cluster Based Project Progress</h5>
-            
-                ${cluster_blocks.map(block => `
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-header fw-bold">
-                          ${block.title.replace(/–\s*\d+%/, "")}
-                        </div>
-
-                        <div class="card-body">
-                            ${block.items.map(item => `
-                                <div class="form-check">
-                                    <input class="form-check-input clusterCheck" type="checkbox" 
-                                    name="${item.name}" value="1" 
-                                    data-percent="${item.percent}" 
-                                    ${project[item.name]>0?"checked":""}>
-                                    <label class="form-check-label">${item.label}</label>
-                                </div>
-                            `).join("")}
-                        </div>
-                    </div>
-                `).join("")}
-            `;
+                <h5 class="text-primary mb-3 border-bottom pb-2">📊 Cluster Based:Project Progress</h5>
+                <div class="row">
+                ${cluster_blocks.map((block, idx) => `
+                 <div class="col-md-3"> <!-- ek row me 3 cards -->
+                     <div class="card shadow-sm mb-3">
+                         <div class="card-header fw-bold">
+                           ${block.title.replace(/–\s*\d+%/, "")}
+                         </div>
+             
+                         <div class="card-body">
+                             ${block.items.map(item => `
+                                 <div class="form-check">
+                                     <input class="form-check-input clusterCheck" type="checkbox" 
+                                            name="${item.name}" value="1" 
+                                            data-percent="${item.percent}" 
+                                            ${project[item.name]>0 ? "checked" : ""}>
+                                     <label class="form-check-label">${item.label}</label>
+                                 </div>
+                             `).join("")}
+                         </div>
+                     </div>
+                 </div>
+             `).join("")}
+             </div>
+            `
             const clusterChecks = document.querySelectorAll(".clusterCheck");
             const clusterTotalDisplay = document.getElementById("clusterTotal");
             function updateClusterTotal() {
@@ -366,7 +369,7 @@ window.addEventListener("DOMContentLoaded", () => {
                     </div>`).join("")}
                 </div>
             
-                <h5 class="text-primary mb-3">📊 Project Progress</h5>
+                <h5 class="text-primary mb-3">📊 Stand Alone: Project Progress</h5>
             
                 <div class="card p-3 mb-3">
                     <h6>Civil Work </h6>

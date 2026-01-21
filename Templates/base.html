@@ -172,7 +172,7 @@
     </a>
   </li>
 
-{% elif role in ['ceo','cm','cs','sec','ss_internal','ds_lahore','director'] %}
+{% elif role in ['ceo','cm','cs','sec','ss_internal','ds_lahore','director','fwo'] %}
   <!-- ✅ CEO/CM/CS/SEC/DIRECTOR SIDEBAR (ONLY 2 OPTIONS) -->
   <li class="nav-item">
     <a href="{{ url_for('admin_dashboard') }}" class="nav-link text-white">
@@ -244,7 +244,15 @@ window.addEventListener("DOMContentLoaded", updateDraftCount);
       <!-- Navbar -->
       <nav class="navbar navbar-expand-lg navbar-light bg-light shadow-sm">
         <div class="container-fluid">
-          <span class="navbar-brand fw-bold text-primary">PUNJAB SAAF PANI AUTHORITY</span>
+          <!-- Navbar Brand / Title -->
+           <span class="navbar-brand fw-bold text-primary">
+             {% if role == 'fwo' %}
+               PUNJAB SAAF PANI PROJECT
+             {% else %}
+               PUNJAB SAAF PANI AUTHORITY
+             {% endif %}
+           </span>
+
 
           <div class="ms-auto d-flex align-items-center">
 

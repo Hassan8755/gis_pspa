@@ -452,17 +452,23 @@ function renderTable() {
 
   pageData.forEach(p => {
     tbody.innerHTML += `
-      <tr>
-        <td>${p.id}</td>
-        <td>${p.name}</td>
-        <td>${p.zone || ""}</td>
-        <td>${p.district || ""}</td>
-        <td>${p.longitude || ""}</td>
-        <td>${p.latitude || ""}</td>
-        <td>${p.plant_type || ""}</td>
-        <td>${p.status || ""}</td>
-      </tr>
-    `;
+  <tr data-status="${p.status}">
+    <td>${p.id}</td>
+    <td>
+      <a href="/project/${p.id}" class="fw-semibold text-primary text-decoration-none">
+        ${p.name}
+      </a>
+    </td>
+    <td>${p.zone || ""}</td>
+    <td>${p.district || ""}</td>
+    <td>${p.longitude || ""}</td>
+    <td>${p.latitude || ""}</td>
+    <td>${p.plant_type || ""}</td>
+    <td>${p.status || ""}</td>
+  </tr>
+`;
+
+
   });
 
   const totalPages = Math.ceil(filteredProjects.length / recordsPerPage);
@@ -549,7 +555,7 @@ function loadProgress(url, tableBodyId, modalId, key) {
               }
             </td>
               <!-- 🔥 NEW COLUMN -->
-            <td class="fw-bold text-primary">${r.total_sites}</td>
+            <td class="fw-bold ">${r.total_sites}</td>
             <td>${r.completed}</td>
             <td>${r.in_progress}</td>
             <td>${r.on_hold}</td>

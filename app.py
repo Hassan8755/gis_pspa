@@ -409,7 +409,7 @@ def login():
             session.permanent = True
 
             # ✅ ROLE BASED REDIRECT
-            if user["role"] in ["ceo", "cm", "cs", "sec", "ss_internal", "ds_lahore", "director", "user"]:
+            if user["role"] in ["ceo", "cm", "cs", "sec", "ss_internal", "ds_lahore", "director", "user", "fwo"]:
                 return redirect(url_for("admin_dashboard"))
 
         flash("Invalid password", "danger")
@@ -723,6 +723,8 @@ def zone_progress_data():
     try:
         cur.execute("""
             SELECT zone,
+                    COUNT(*) AS total_sites,   -- 🔥 NEW
+
                    SUM(CASE WHEN LOWER(TRIM(status))='completed' THEN 1 ELSE 0 END) AS completed,
                    SUM(CASE WHEN LOWER(TRIM(status))='in progress' THEN 1 ELSE 0 END) AS in_progress,
                    SUM(CASE WHEN LOWER(TRIM(status))='on hold' THEN 1 ELSE 0 END) AS on_hold,
@@ -785,6 +787,8 @@ def contractor_progress_data():
     try:
         cur.execute("""
             SELECT contractor,
+                   COUNT(*) AS total_sites,   -- 🔥 NEW
+             
                    SUM(CASE WHEN LOWER(TRIM(status))='completed' THEN 1 ELSE 0 END) AS completed,
                    SUM(CASE WHEN LOWER(TRIM(status))='in progress' THEN 1 ELSE 0 END) AS in_progress,
                    SUM(CASE WHEN LOWER(TRIM(status))='on hold' THEN 1 ELSE 0 END) AS on_hold,
@@ -814,6 +818,7 @@ def package_progress_data():
     cursor = conn.cursor(dictionary=True)
     cursor.execute("""
         SELECT cluster AS package,
+                COUNT(*) AS total_sites,   -- 🔥 NEW
                SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed,
                SUM(CASE WHEN status='In Progress' THEN 1 ELSE 0 END) AS in_progress,
                SUM(CASE WHEN status='On Hold' THEN 1 ELSE 0 END) AS on_hold,

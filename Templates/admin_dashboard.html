@@ -59,7 +59,7 @@
 }
 
 .district-link {
-  color: inherit;          /* normal text jaisa color */
+  color: #0d6efd;         /* normal text jaisa color */
   text-decoration: none;   /* underline khatam */
   cursor: pointer;         /* hand icon */
   font-weight: 500;
@@ -67,6 +67,7 @@
 
 .district-link:hover {
   text-decoration: underline;   /* optional: sirf hover pe */
+  color: #084298;
 }
 
 </style>
@@ -86,7 +87,7 @@
 
   <!-- 🧭 Dashboard Header -->
  <div class="d-flex flex-wrap justify-content-between align-items-center bg-white shadow-sm rounded p-4 mb-4 border-start border-4 border-primary"
-       style="background: linear-gradient(135deg, #ffffff, #f8fbff);">
+       style="background: white">
 
       <!-- 🌍 Left Side: Dashboard Title -->
      <div class="text-center text-md-start mb-3 mb-md-0">
@@ -100,14 +101,24 @@
           Saaf Pani Authority Spatial Information System (SPASIS)
         </h5>
       </div>
-      <div class="text-center mt-3 mt-md-0">
-          <!-- Punjab/Government Logo -->
-         <img src="{{ url_for('static', filename='images/punjab_logo.png') }}" 
-           alt="Punjab Government" class="img-fluid" style="max-height: 60px;">
-           <!-- PSPA Logo -->
+     <div class="text-center mt-3 mt-md-0">
+        {% if role == 'fwo' %}
+          <!-- FWO Logo Only -->
+          <img src="{{ url_for('static', filename='images/punjab_logo.png') }}" 
+               alt="Punjab Government" class="img-fluid" style="max-height: 60px;">
           <img src="{{ url_for('static', filename='images/pspa_logo.png') }}" 
-          alt="Punjab Saaf Pani Authority" class="img-fluid" style="max-height: 60px;">
+               alt="Punjab Saaf Pani Authority" class="img-fluid" style="max-height: 60px;">
+          <img src="{{ url_for('static', filename='images/fwo_logo.png') }}" 
+               alt="fwo" class="img-fluid" style="max-height: 70px;">
+        {% else %}
+          <!-- Default Logos for Everyone Else -->
+          <img src="{{ url_for('static', filename='images/punjab_logo.png') }}" 
+               alt="Punjab Government" class="img-fluid" style="max-height: 60px;">
+          <img src="{{ url_for('static', filename='images/pspa_logo.png') }}" 
+               alt="Punjab Saaf Pani Authority" class="img-fluid" style="max-height: 60px;">
+        {% endif %}
       </div>
+
   </div>
     
 </div>
@@ -232,7 +243,30 @@
         </tr>
       </thead>
 
-      <tbody id="projectsTableBody"></tbody>
+      <tbody id="projectsTableBody">
+        {% for p in project_list %}
+        <tr data-status="{{ p.status }}">
+          <td>{{ p.id }}</td>
+        
+          <!-- CLICKABLE SITE NAME -->
+          <td>
+            <a href="{{ url_for('project_detail', id=p.id) }}"
+               class="text-decoration-none fw-semibold text-primary">
+               {{ p.name }}
+            </a>
+
+          </td>
+        
+          <td>{{ p.zone }}</td>
+          <td>{{ p.district }}</td>
+          <td>{{ p.longitude }}</td>
+          <td>{{ p.latitude }}</td>
+          <td>{{ p.plant_type }}</td>
+          <td>{{ p.status }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+
     </table>
         <div class="d-flex justify-content-between align-items-center mt-3 d-none" id="paginationControls">
           <button class="btn btn-outline-primary btn-sm" id="prevPage">⬅ Previous</button>
@@ -245,6 +279,22 @@
   </div>
 </div>
 <script>
+document.querySelectorAll(".project-card").forEach(card => {
+  card.addEventListener("click", () => {
+    const status = card.dataset.status;
+    const table = document.getElementById("projectsTable");
+
+    table.classList.remove("d-none");
+
+    document.querySelectorAll("#projectsTable tbody tr").forEach(row => {
+      row.style.display =
+        row.dataset.status === status ? "" : "none";
+    });
+  });
+});
+</script>
+
+<script>
   const projects = {{ project_list | tojson }};
     const overallProgressValue = {{ overall_progress or 0 }};
   const beneficiariesValue = {{ beneficiaries_progress or 0 }};
@@ -255,53 +305,46 @@
 
   <!-- 📈 MIDDLE ROW -->
   <div class="row g-4">
+   <!-- LEFT -->
+ <div class="col-lg-6 d-flex flex-column gap-3">
 
-    <!-- LEFT -->
-    <div class="col-lg-6 d-flex flex-column gap-3">
-
-      <div class="card border-0 shadow-lg left-card">
-        <div class="card-body text-center">
-          <h5 class="text-muted mb-3">
-            <i class="bi bi-percent-circle text-primary me-2"></i>% Progress
-          </h5>
-          <div class="d-flex justify-content-center">
-            <div class="chart-wrapper position-relative">
-                <canvas id="overallProgressChart"></canvas>
-                <div class="position-absolute top-50 start-50 translate-middle text-center">
-                    <h6 class="fw-bold text-primary mb-0"> 
-                        {{ overall_progress }}%
-                    </h6>
-                    <small>Overall</small>
-                </div>
+    <!-- % Progress Card -->
+    <div class="card border-0 shadow-lg left-card flex-grow-1">
+      <div class="card-body text-center d-flex flex-column justify-content-center h-100">
+        <h5 class="text-muted mb-3">
+          <i class="bi bi-percent-circle text-primary me-2"></i>% Progress
+        </h5>
+        <div class="d-flex justify-content-center flex-grow-1 align-items-center">
+          <div class="chart-wrapper position-relative w-100">
+            <canvas id="overallProgressChart"></canvas>
+            <div class="position-absolute top-50 start-50 translate-middle text-center">
+              <h6 class="fw-bold text-primary mb-0">{{ overall_progress }}%</h6>
+              <small>Overall</small>
             </div>
-        </div>
-    </div>
-</div>
-
-
-        <div class="card border-0 shadow-lg left-card">
-          <div class="card-body text-center">
-             <h5 class="text-muted mb-3">
-               <i class="bi bi-people text-danger me-2"></i>Beneficiaries
-              </h5>
-
-              <div class="d-flex justify-content-center">
-                <div class="chart-wrapper position-relative">
-                   <canvas id="beneficiariesChart"></canvas>
-
-                   <div class="position-absolute top-50 start-50 translate-middle text-center">
-                      <h6 class="fw-bold text-danger mb-0">
-                       {{ total_population }}
-                      </h6>
-                      <small>Population</small>
-                    </div>
-                </div>
-               </div>
           </div>
         </div>
-
-
+      </div>
     </div>
+
+    <!-- Beneficiaries Card -->
+    <div class="card border-0 shadow-lg left-card flex-grow-1">
+      <div class="card-body text-center d-flex flex-column justify-content-center h-100">
+        <h5 class="text-muted mb-3">
+          <i class="bi bi-people text-danger me-2"></i>Beneficiaries
+        </h5>
+        <div class="d-flex justify-content-center flex-grow-1 align-items-center">
+          <div class="chart-wrapper position-relative w-100">
+            <canvas id="beneficiariesChart"></canvas>
+            <div class="position-absolute top-50 start-50 translate-middle text-center">
+              <h6 class="fw-bold text-danger mb-0">{{ total_population }}</h6>
+              <small>Population</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
 
     <!-- RIGHT -->
    
@@ -309,21 +352,24 @@
   <div class="row g-3">
 
     <!-- 1 -->
+   
    <div class="col-12">
      <div class="card border-0 shadow-lg right-card" id="zoneProgressCard" style="cursor:pointer;">
       <div class="card-body d-flex align-items-center">
         <div class="rounded-circle bg-success right-icon d-flex align-items-center justify-content-center me-3">
          <i class="bi bi-compass fs-5 text-white"></i>
-         </div>
+        </div>
       <div>
         <h6 class="fw-bold mb-0">Zone Wise Progress</h6>
         <small class="text-muted">Across zones</small>
-      </div>
+     </div>
      </div>
   </div>
+  
 </div>
 
 <!-- Modal -->
+
 <div class="modal fade" id="zoneModal" tabindex="-1" aria-labelledby="zoneModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -336,6 +382,7 @@
           <thead class="table-light">
             <tr>
               <th>Zone</th>
+              <th>Total Sites</th>   <!-- 🔥 NEW -->
               <th>Completed</th>
               <th>In Progress</th>
               <th>On Hold</th>
@@ -350,6 +397,7 @@
     </div>
   </div>
 </div>
+
 
 
 
@@ -427,6 +475,7 @@
 
 
     <!-- 3 -->
+    
    <div class="col-12">
   <div class="card border-0 shadow-lg right-card" id="packageProgressCard" style="cursor:pointer;">
     <div class="card-body d-flex align-items-center">
@@ -442,7 +491,9 @@
 </div>
 
 
+
     <!-- Package Modal -->
+  
 <div class="modal fade" id="packageModal" tabindex="-1" aria-labelledby="packageModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -455,6 +506,7 @@
           <thead class="table-light">
             <tr>
               <th>Package</th>
+              <th>Total Sites</th>   <!-- 🔥 NEW -->
               <th>Completed</th>
               <th>In Progress</th>
               <th>On Hold</th>
@@ -473,6 +525,7 @@
 
 
     <!-- 4 -->
+  {% if role not in ['ceo','cm','cs','sec','ss_internal','ds_lahore','director','fwo'] %}
    <div class="col-12">
   <div class="card border-0 shadow-lg right-card" id="contractorProgressCard" style="cursor:pointer;">
     <div class="card-body d-flex align-items-center">
@@ -486,8 +539,10 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <!-- Contractor Modal -->
+  {% if role not in ['ceo','cm','cs','sec','ss_internal','ds_lahore','director','fwo'] %}
 <div class="modal fade" id="contractorModal" tabindex="-1" aria-labelledby="contractorModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
@@ -500,6 +555,7 @@
           <thead class="table-light">
             <tr>
               <th>Contractor</th>
+              <th>Total Sites</th>   <!-- 🔥 NEW -->
               <th>Completed</th>
               <th>In Progress</th>
               <th>On Hold</th>
@@ -514,6 +570,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 
 
@@ -595,13 +652,15 @@
 
 
 
-  <!-- 📤 Import / Export Buttons -->
-  <div class="d-flex flex-wrap gap-2 mb-3 justify-content-center">
-    <a href="{{ url_for('import_excel') }}" class="btn btn-success shadow-sm">📥 Import Excel</a>
-    <button class="btn btn-info shadow-sm" data-bs-toggle="modal" data-bs-target="#exportModal">
-      <i class="bi bi-file-earmark-arrow-up"></i> Export Excel
-    </button>
-  </div>
+ <!-- 📤 Import / Export Buttons (Admin Only) -->
+            {% if role == 'admin' %}
+            <div class="d-flex flex-wrap gap-2 mb-3 justify-content-center">
+                <a href="{{ url_for('import_excel') }}" class="btn btn-success shadow-sm">📥 Import Excel</a>
+                <button class="btn btn-info shadow-sm" data-bs-toggle="modal" data-bs-target="#exportModal">
+                  <i class="bi bi-file-earmark-arrow-up"></i> Export Excel
+                </button>
+            </div>
+            {% endif %}
 
   
 

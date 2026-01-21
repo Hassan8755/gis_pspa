@@ -287,7 +287,9 @@
     ])
   ] %}
 
+<div class="row"> <!-- Row wrapper start -->
   {% for title, items in cluster_blocks %}
+  <div class="col-md-3"> <!-- 1 row me 4 cards -->
   <div class="card shadow-sm mb-3">
     <div class="card-header fw-bold">
       {{ title.split('–')[0] }}
@@ -315,9 +317,11 @@
       {% endfor %}
     </div>
   </div>
+</div>
   {% endfor %}
 </div>
 
+</div> <!-- Row wrapper end -->
   <script>
 document.addEventListener("DOMContentLoaded", function(){
   const category = "{{ project.category|lower }}";
