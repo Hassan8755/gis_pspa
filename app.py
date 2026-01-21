@@ -2802,7 +2802,7 @@ def save_project_update(project_id):
         # ---------------- IMAGE UPLOAD (FIXED) ----------------
 
         MAX_FILES = 3
-        MAX_FILE_SIZE = 1 * 1024 * 1024  # 1MB per image
+        MAX_FILE_SIZE = 10 * 1024 * 1024  # 1MB per image
         ALLOWED_EXT = {"jpg", "jpeg", "png"}
         
         # 🔴 IMPORTANT: Flask ko 413 handle karne do
