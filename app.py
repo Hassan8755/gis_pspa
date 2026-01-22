@@ -565,20 +565,48 @@ def admin_dashboard():
                 milestone_cluster[k] = round(
                     milestone_cluster[k] / cluster_sites, 2
                 )
-
+        # per site percentage start code
         # ------------------ Per Project Progress ------------------
         civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
-        electric_weights = [25, 50, 25]
+        electric_weights = [25, 50, 25]        
 
         for p in project_list:
-            civil_done = sum(to_float(p.get(f"civil_work_{i+1}")) for i in range(8))
-            electric_done = sum(to_float(p.get(f"electricity_{i+1}")) for i in range(3))
+            category = (p.get("category") or "").strip().lower()
+        
+            if category == "stand alone":
 
-            civil_percent = civil_done * 65 / sum(civil_weights)
-            electric_percent = electric_done * 5 / sum(electric_weights)
-
-            p["progress_percent"] = round(civil_percent + electric_percent, 1)
-
+               civil_percent = sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9))
+               electric_percent = sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4))
+           
+               fp_percent = to_float(p.get("fp_installed"))      # assume already %
+               solar_percent = to_float(p.get("solar"))
+               commissioned_percent = to_float(p.get("commissioned"))
+           
+               p["progress_percent"] = round(
+                   civil_percent +
+                   electric_percent +
+                   fp_percent +
+                   solar_percent +
+                   commissioned_percent,
+                   1
+               )        
+            elif category == "cluster":
+                civil_done = sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10))
+                ohr_done = sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6))
+                pipeline_done = sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4))
+                markaz_done = sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9))
+                elec_done = sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4))
+                fp = to_float(p.get("fp_installed"))
+                solar = to_float(p.get("solar_availability"))
+                commissioned = to_float(p.get("cluster_commissioning"))
+        
+                p["progress_percent"] = round(
+                    civil_done + ohr_done + pipeline_done + markaz_done + elec_done + fp + solar + commissioned, 1
+                )
+        
+            else:
+                p["progress_percent"] = 0
+        # per site percentage end code
         # ------------------ Overall Progress ------------------
         cur.execute("""
             SELECT
@@ -607,7 +635,7 @@ def admin_dashboard():
     finally:
         cur.close()
         conn.close()
-
+  
     # ------------------ Render ------------------
     return render_template(
         "admin_dashboard.html",
@@ -2806,7 +2834,7 @@ def save_project_update(project_id):
         ALLOWED_EXT = {"jpg", "jpeg", "png"}
         
         # 🔴 IMPORTANT: Flask ko 413 handle karne do
-        app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 10MB total request
+        app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB total request
         
         division = update_data.get("division") or project.get("division")
         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)

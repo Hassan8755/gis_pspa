@@ -119,38 +119,48 @@ document.addEventListener("click", function (e) {
 
   navigator.geolocation.getCurrentPosition(
     async function (position) {
+        const lat = position.coords.latitude.toFixed(6);
+        const lng = position.coords.longitude.toFixed(6);
 
-      const lat = position.coords.latitude.toFixed(6);
-      const lng = position.coords.longitude.toFixed(6);
+        const latitudeInput = document.getElementById("latitude");
+        const longitudeInput = document.getElementById("longitude");
 
-      latitudeInput.value = lat;
-      longitudeInput.value = lng;
+        // Set captured values
+        latitudeInput.value = lat;
+        longitudeInput.value = lng;
 
-      // 🔹 Save to DB via AJAX
-      const res = await fetch("/update_project_location", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          project_id: projectId,
-          latitude: lat,
-          longitude: lng
-        })
-      });
+        // 🔒 Lock the fields completely
+        latitudeInput.readOnly = true;
+        longitudeInput.readOnly = true;
 
-      const data = await res.json();
-      if (data.success) {
-        alert("✅ Location captured & saved in DB!");
-      } else {
-        alert("❌ DB update failed.");
-      }
+        // Optional: add visual cue that field is locked
+        latitudeInput.style.backgroundColor = "#e9ecef";
+        longitudeInput.style.backgroundColor = "#e9ecef";
+        latitudeInput.style.cursor = "not-allowed";
+        longitudeInput.style.cursor = "not-allowed";
+
+        // Save to DB via AJAX
+        const res = await fetch("/update_project_location", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                project_id: document.getElementById("projectSelect").value,
+                latitude: lat,
+                longitude: lng
+            })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+            alert("✅ Location captured & saved. Latitude/Longitude locked!");
+        } else {
+            alert("❌ DB update failed.");
+        }
     },
-    function () {
-      alert("❌ Please enable GPS permission.");
-    },
+    function () { alert("❌ Please enable GPS permission."); },
     { enableHighAccuracy: true, timeout: 10000 }
-  );
+);
+
 });
 </script>
      
@@ -361,7 +371,7 @@ window.addEventListener("DOMContentLoaded", () => {
             // -------- Standalone Form (full calculation) --------
             projectFormContainer.innerHTML = `
                 <h5 class="text-primary mb-3">🖼️ Project Images (max 3)</h5>
-                <input type="file" name="images" id="imagesInput" class="form-control mb-3" multiple accept="image/*">
+                <input type="file" name="images" id="imagesInput" class="form-control mb-3" multiple accept="image/*" capture="environment">
                 <ul id="attachmentsPreview" class="list-group mb-3"></ul>
                 <div class="row" id="existingImages">
                     ${attachments.map(img=>`<div class="col-md-3 text-center mb-3 existing-image">
@@ -466,8 +476,9 @@ window.addEventListener("DOMContentLoaded", () => {
         }
 
         // ---------------- IMAGE PREVIEW LOGIC ----------------
+        
         const MAX_IMAGES = 3;
-        const MAX_FILE_SIZE = 1*1024*1024;
+        const MAX_FILE_SIZE = 10*1024*1024;
         let selectedFiles = [];
         const attachmentsInput = document.getElementById('imagesInput');
         const previewList = document.getElementById('attachmentsPreview');
