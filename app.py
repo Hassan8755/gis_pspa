@@ -274,7 +274,7 @@ if not ADMIN_USERNAME:
     ADMIN_USERNAME = "admin"
 if not ADMIN_PASSWORD_HASH:
     # Default password: 12345 (replace with strong password in production)
-    ADMIN_PASSWORD_HASH = generate_password_hash("G!$-p$pa")
+    ADMIN_PASSWORD_HASH = generate_password_hash("gis@pspa")
 
 # ---------------- Admin Session Tracker ----------------
 ACTIVE_ADMIN_SESSION = None  # will store UUID token
