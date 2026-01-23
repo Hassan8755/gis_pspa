@@ -2628,6 +2628,33 @@ def calculate_project_status(data):
 
 @app.route("/update_project/<int:project_id>", methods=["POST"])
 def save_project_update(project_id):
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    # ---------------- Load project ----------------
+    cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
+    project = cur.fetchone()
+    if not project:
+        flash("⚠️ Project not found.", "warning")
+        return redirect(url_for("admin_dashboard"))
+
+    # ---------------- Load zones ----------------
+    cur.execute("SELECT DISTINCT zone FROM project_summary_table ORDER BY zone")
+    zones = [r["zone"] for r in cur.fetchall()]
+
+    cur.close()
+    conn.close()
+
+    # ---------------- Prepare PRESELECT for JS ----------------
+    PRESELECT = {
+        "zone": project.get("zone"),
+        "division": project.get("division"),
+        "district": project.get("district"),
+        "tehsil": project.get("tehsil"),
+        "category": project.get("category"),
+        "project_id": project_id
+    }
+
     data = request.form
     files = request.files.getlist("images")
 

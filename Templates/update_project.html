@@ -15,9 +15,7 @@
           <label class="form-label fw-semibold">Zone</label>
           <select id="zoneSelect" class="form-select">
             <option value="">-- Select Zone --</option>
-            {% for z in zones %}
-              <option value="{{ z }}">{{ z }}</option>
-            {% endfor %}
+           
           </select>
         </div>
 
@@ -82,6 +80,12 @@
          </div>
 
          <div class="row mt-3">
+
+            <div class="col-md-4 d-flex align-items-end">
+             <button type="button" id="captureLocationBtn" class="btn btn-success w-100">
+               📍 Capture Location
+             </button>
+           </div>
            <div class="col-md-4">
              <label class="form-label fw-semibold">Latitude</label>
              <input type="text" id="latitude" name="latitude" class="form-control">
@@ -92,11 +96,7 @@
              <input type="text" id="longitude" name="longitude" class="form-control">
            </div>
          
-           <div class="col-md-4 d-flex align-items-end">
-             <button type="button" id="captureLocationBtn" class="btn btn-success w-100">
-               📍 Capture Location
-             </button>
-           </div>
+           
          </div>
 <script>
 document.addEventListener("click", function (e) {
@@ -185,59 +185,205 @@ document.addEventListener("click", function (e) {
 </div>
 
 <!-- ====================== 🔹 JS: Dependent Dropdowns + Load Project ====================== -->
+
 <script>
 window.addEventListener("DOMContentLoaded", () => {
 
+    // ---------------- Load Zone ----------------
+
+
+    async function loadZones() {
+        let zones = [];
+        try {
+            const res = await fetch("/db/zones"); // server endpoint returning list of zones
+            zones = await res.json();
+            localStorage.setItem("zones", JSON.stringify(zones));
+        } catch {
+            zones = JSON.parse(localStorage.getItem("zones") || "[]");
+        }
+        zoneSelect.innerHTML = '<option value="">-- Select Zone --</option>';
+        zones.forEach(z => zoneSelect.add(new Option(z, z)));
+    }
+    loadZones();
     const zoneSelect = document.getElementById("zoneSelect");
     const divisionSelect = document.getElementById("divisionSelect");
     const districtSelect = document.getElementById("districtSelect");
     const tehsilSelect = document.getElementById("tehsilSelect");
     const categorySelect = document.getElementById("categorySelect");
     const projectSelect = document.getElementById("projectSelect");
-    const projectForm = document.getElementById("projectForm");
-    const projectFormContainer = document.getElementById("projectFormContainer");
+
 
     // ---------------- Load dropdown options ----------------
-    async function loadOptions(url, select, label) {
+    async function loadOptionsOffline(cacheKey, url, select, label) {
+        select.innerHTML = `<option>Loading...</option>`;
+        let data = [];
         try {
-            select.innerHTML = `<option value="">Loading...</option>`;
             const res = await fetch(url);
-            const data = await res.json();
-            select.innerHTML = `<option value="">-- Select ${label} --</option>`;
-            data.forEach(v => {
-                if (typeof v === "string") select.add(new Option(v, v));
-                else select.add(new Option(v.name, v.id));
-            });
-        } catch (err) {
-            select.innerHTML = `<option value="">Error loading ${label}</option>`;
-            console.error(err);
+            data = await res.json();
+            localStorage.setItem(cacheKey, JSON.stringify(data));
+        } catch {
+            data = JSON.parse(localStorage.getItem(cacheKey) || "[]");
         }
+
+        select.innerHTML = `<option value="">-- Select ${label} --</option>`;
+        data.forEach(v => {
+            if (typeof v === "string") {
+                select.add(new Option(v, v));
+            } else {
+                select.add(new Option(v.name, v.id)); // value = id, text = name
+            }
+        });
+        return true;
     }
 
-    loadOptions("/db/zones", zoneSelect, "Zone");
+    // ---------------- Apply PRESELECT ----------------
+        zoneSelect.addEventListener("change", async () => {
+        const zone = zoneSelect.value;
 
-    const resetBelow = (...selects) => selects.forEach(s => s.innerHTML = "");
+        // reset chain
+        divisionSelect.innerHTML = '<option value="">-- Select Division --</option>';
+        districtSelect.innerHTML = '<option value="">-- Select District --</option>';
+        tehsilSelect.innerHTML = '<option value="">-- Select Tehsil --</option>';
+        categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
+        projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
 
-    zoneSelect.addEventListener("change", () => {
-        resetBelow(divisionSelect, districtSelect, tehsilSelect, categorySelect, projectSelect);
-        if (zoneSelect.value) loadOptions(`/db/divisions/${encodeURIComponent(zoneSelect.value)}`, divisionSelect, "Division");
+        if (!zone) return;
+
+        await loadOptionsOffline(
+            "divisions_" + zone,
+            `/db/divisions/${zone}`,
+            divisionSelect,
+            "Division"
+        );
     });
-    divisionSelect.addEventListener("change", () => {
-        resetBelow(districtSelect, tehsilSelect, categorySelect, projectSelect);
-        if (divisionSelect.value) loadOptions(`/db/districts/${encodeURIComponent(zoneSelect.value)}/${encodeURIComponent(divisionSelect.value)}`, districtSelect, "District");
-    });
-    districtSelect.addEventListener("change", () => {
-        resetBelow(tehsilSelect, categorySelect, projectSelect);
-        if (districtSelect.value) loadOptions(`/db/tehsils/${encodeURIComponent(zoneSelect.value)}/${encodeURIComponent(divisionSelect.value)}/${encodeURIComponent(districtSelect.value)}`, tehsilSelect, "Tehsil");
-    });
-    tehsilSelect.addEventListener("change", () => {
-        resetBelow(categorySelect, projectSelect);
-        if (tehsilSelect.value) loadOptions(`/db/categories/${encodeURIComponent(zoneSelect.value)}/${encodeURIComponent(divisionSelect.value)}/${encodeURIComponent(districtSelect.value)}/${encodeURIComponent(tehsilSelect.value)}`, categorySelect, "Category");
-    });
-    categorySelect.addEventListener("change", () => {
-        resetBelow(projectSelect);
-        if (categorySelect.value) loadOptions(`/db/projects_by_category?zone=${encodeURIComponent(zoneSelect.value)}&division=${encodeURIComponent(divisionSelect.value)}&district=${encodeURIComponent(districtSelect.value)}&tehsil=${encodeURIComponent(tehsilSelect.value)}&category=${encodeURIComponent(categorySelect.value)}`, projectSelect, "Project");
-    });
+divisionSelect.addEventListener("change", async () => {
+    const division = divisionSelect.value;
+    const zone = zoneSelect.value;
+
+    districtSelect.innerHTML = '<option value="">-- Select District --</option>';
+    tehsilSelect.innerHTML = '<option value="">-- Select Tehsil --</option>';
+    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+
+    if (!division) return;
+
+    await loadOptionsOffline(
+        `districts_${zone}_${division}`,
+        `/db/districts/${zone}/${division}`,
+        districtSelect,
+        "District"
+    );
+});
+districtSelect.addEventListener("change", async () => {
+    const zone = zoneSelect.value;
+    const division = divisionSelect.value;
+    const district = districtSelect.value;
+
+    tehsilSelect.innerHTML = '<option value="">-- Select Tehsil --</option>';
+    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+
+    if (!district) return;
+
+    await loadOptionsOffline(
+        `tehsils_${zone}_${division}_${district}`,
+        `/db/tehsils/${zone}/${division}/${district}`,
+        tehsilSelect,
+        "Tehsil"
+    );
+});
+tehsilSelect.addEventListener("change", async () => {
+    const { value: zone } = zoneSelect;
+    const { value: division } = divisionSelect;
+    const { value: district } = districtSelect;
+    const { value: tehsil } = tehsilSelect;
+
+    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+
+    if (!tehsil) return;
+
+    await loadOptionsOffline(
+        `categories_${zone}_${division}_${district}_${tehsil}`,
+        `/db/categories/${zone}/${division}/${district}/${tehsil}`,
+        categorySelect,
+        "Category"
+    );
+});
+categorySelect.addEventListener("change", async () => {
+    const zone = zoneSelect.value;
+    const division = divisionSelect.value;
+    const district = districtSelect.value;
+    const tehsil = tehsilSelect.value;
+    const category = categorySelect.value;
+
+    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+
+    if (!category) return;
+
+    await loadOptionsOffline(
+        `projects_${category}`,
+        `/db/projects_by_category?zone=${zone}&division=${division}&district=${district}&tehsil=${tehsil}&category=${category}`,
+        projectSelect,
+        "Project"
+    );
+});
+
+    async function applyPreselect() {
+  if (!PRESELECT?.zone) return;
+
+  zoneSelect.value = PRESELECT.zone;
+  await loadOptionsOffline(
+    "divisions_" + PRESELECT.zone,
+    `/db/divisions/${PRESELECT.zone}`,
+    divisionSelect,
+    "Division"
+  );
+  divisionSelect.value = PRESELECT.division;
+
+  await loadOptionsOffline(
+    `districts_${PRESELECT.zone}_${PRESELECT.division}`,
+    `/db/districts/${PRESELECT.zone}/${PRESELECT.division}`,
+    districtSelect,
+    "District"
+  );
+  districtSelect.value = PRESELECT.district;
+
+  await loadOptionsOffline(
+    `tehsils_${PRESELECT.zone}_${PRESELECT.division}_${PRESELECT.district}`,
+    `/db/tehsils/${PRESELECT.zone}/${PRESELECT.division}/${PRESELECT.district}`,
+    tehsilSelect,
+    "Tehsil"
+  );
+  tehsilSelect.value = PRESELECT.tehsil;
+
+  await loadOptionsOffline(
+    `categories_${PRESELECT.zone}_${PRESELECT.division}_${PRESELECT.district}_${PRESELECT.tehsil}`,
+    `/db/categories/${PRESELECT.zone}/${PRESELECT.division}/${PRESELECT.district}/${PRESELECT.tehsil}`,
+    categorySelect,
+    "Category"
+  );
+  categorySelect.value = PRESELECT.category;
+await loadOptionsOffline(
+    `projects_${PRESELECT.category}`,
+    `/db/projects_by_category?zone=${PRESELECT.zone}&division=${PRESELECT.division}&district=${PRESELECT.district}&tehsil=${PRESELECT.tehsil}&category=${PRESELECT.category}`,
+    projectSelect,
+    "Project"
+);
+
+// Force string type for safety
+projectSelect.value = String(PRESELECT.project_id);
+
+// If still not selected (timing issue), retry after tiny delay
+if (projectSelect.value !== String(PRESELECT.project_id)) {
+    setTimeout(()=> {
+        projectSelect.value = String(PRESELECT.project_id);
+        projectSelect.dispatchEvent(new Event('change')); // trigger form load
+    }, 50);
+}
+
+}
+
 
     // ---------------- Cluster Blocks ----------------
     const cluster_blocks = [
@@ -521,6 +667,7 @@ window.addEventListener("DOMContentLoaded", () => {
         });
 
     });
+applyPreselect();
 
 });
 </script>
