@@ -77,8 +77,64 @@
                       <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
-                      <pre class="bg-light p-3 rounded">{{ e.change_data | tojson(indent=2) }}</pre>
+                        <h6>Project Info</h6>
+                        <ul>
+                            <li><b>Zone:</b> {{ e.change_data.zone }}</li>
+                            <li><b>Division:</b> {{ e.change_data.division }}</li>
+                            <li><b>District:</b> {{ e.change_data.district }}</li>
+                            <li><b>Tehsil:</b> {{ e.change_data.tehsil }}</li>
+                            <li><b>Plant Type:</b> {{ e.change_data.plant_type }}</li>
+                            <li><b>Latitude:</b> {{ e.change_data.latitude }}</li>
+                            <li><b>Longitude:</b> {{ e.change_data.longitude }}</li>
+                            <li><b>Category:</b> {{ e.change_data.category }}</li>
+                        </ul>
+                    
+                        <!-- 📷 PENDING IMAGES (ADD HERE) -->
+                        {% if e.change_data.attachments is defined %}
+                          <hr>
+                          <h6>📷 Pending Images</h6>
+                          <div class="d-flex flex-wrap gap-2">
+                            {% for img in e.change_data.attachments %}
+                              <img
+                                  src="{{ url_for(
+                                      'static',
+                                      filename='uploads/divisions/' ~ e.change_data.division ~ '/' ~ img
+                                  ) }}"
+                                  class="img-fluid rounded shadow-sm"
+                                  style="height:120px; object-fit:cover;"
+                                  alt="project image">
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <p class="text-muted">No images attached.</p>
+                        {% endif %}
+                    
+                        <!-- 🔽 EXISTING PROGRESS CODE -->
+                        <hr>
+                        <h6>Progress</h6>
+                        {% if e.change_data.progress is defined %}
+                            {% if e.change_data.progress_type == "standalone" %}
+                                {% for key, val in e.change_data.progress.items() %}
+                                    <div><b>{{ key }}:</b> {{ val }}%</div>
+                                {% endfor %}
+                            {% else %}
+                                {% for cluster, items in e.change_data.progress.items() %}
+                                    <div>
+                                        <b>{{ cluster }}</b>
+                                        <ul>
+                                            {% for item, status in items.items() %}
+                                                <li>{{ item }} : {% if status %}✔{% else %}❌{% endif %}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        {% else %}
+                            <div>No progress data available.</div>
+                        {% endif %}
                     </div>
+
+
                     <div class="modal-footer">
                       <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                     </div>
@@ -102,7 +158,8 @@
 {% block scripts %}
 <script>
   // ✅ Correct session key from Flask login
-  const userRole = "{{ session.get('role', '')|lower }}".trim();
+  const userRole = "{{ session.get('user_role', '')|lower }}".trim();
+
 
   function checkRights(action, pendingId){
       if(userRole !== 'admin'){

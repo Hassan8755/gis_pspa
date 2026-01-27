@@ -50,12 +50,16 @@ for (let key in localStorage) {
   const li = document.createElement("li");
   li.className = "list-group-item mb-2";
 
-  let imagesHtml = "";
-  if (Array.isArray(data.images)) {
-    imagesHtml = data.images
-      .map(i => `<img src="${i}" style="height:60px;margin-right:5px;">`)
-      .join("");
-  }
+let imagesHtml = "";
+if (Array.isArray(data.attachments)) {
+  imagesHtml = data.attachments
+    .map(filename => {
+      const fullPath = `/static/uploads/divisions/${division}/${filename}`; // division dynamically set kare
+      return `<img src="${fullPath}" style="height:60px;">`;
+    })
+    .join(" ");
+}
+
 
   li.innerHTML = `
     <div>
@@ -64,9 +68,10 @@ for (let key in localStorage) {
       <div class="mt-2">${imagesHtml}</div>
     </div>
     <div class="mt-2">
-      <button class="btn btn-primary btn-sm" onclick="sendDraft('${key}')">
+      <button class="btn btn-primary btn-sm sendDraftBtn" data-key="${key}">
         🚀 Send to Server
       </button>
+
     </div>
   `;
 
@@ -74,70 +79,69 @@ for (let key in localStorage) {
 }
 
 // ======================= SEND DRAFT =============================
-function sendDraft(key) {
-  const data = JSON.parse(localStorage.getItem(key));
-  if (!data) {
-    alert("❌ Draft data not found");
-    return;
-  }
 
-  const category = (data.category || "").toLowerCase();
-
-  // ---------- CLUSTER ----------
-  if (category === "cluster") {
-    CLUSTER_FIELDS.forEach(f => {
-      if (!(f in data)) data[f] = "0";
-    });
-    // ✅ Cluster me solar_done hataya
-    delete data["solar_done"];
-  }
-
-  // ---------- STANDALONE ----------
-  else {
-    STANDALONE_CIVIL.forEach(f => {
-      if (!(f in data)) data[f] = "0";
-    });
-
-    STANDALONE_ELECTRICITY.forEach(f => {
-      if (!(f in data)) data[f] = "0";
-    });
-
-  // ---------- FP ----------
-STANDALONE_FP.forEach(f => {
-  if (!(f in data)) data[f] = "0";
-});
-
-// ---------- SOLAR ----------
-STANDALONE_SOLAR.forEach(f => {
-  if (!(f in data)) data[f] = "0";
-});
-
-// ---------- OTHER ----------
-STANDALONE_OTHER.forEach(f => {
-  if (!(f in data)) data[f] = "0";
-});
-  }
 
   // ================= SEND TO SERVER =================
-  fetch(`/send_draft/${data.project_id}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data)
-  })
-  .then(r => r.json())
-  .then(res => {
-    if (res.success) {
+ async function sendDraft(key) { 
+  const data = JSON.parse(localStorage.getItem(key));
+  if (!data) return alert("Draft not found");
+
+  const formData = new FormData();
+
+  // ---------------- Append normal fields ----------------
+  for (const k in data) {
+    if (k !== "images") formData.append(k, data[k]);
+  }
+
+  // ---------------- Append images with renamed filenames ----------------
+ if (Array.isArray(data.images)) {
+  await Promise.all(data.images.map(async (img, i) => {
+    let blob;
+    if (img.startsWith("data:")) {
+      const res = await fetch(img);
+      blob = await res.blob();
+    } else if (img.startsWith("/static/")) {
+  const res = await fetch(img);
+  blob = await res.blob();
+}
+
+
+    if (blob) {
+      formData.append("images", blob, `pending_${data.project_id}_${i+1}.jpg`);
+    }
+  }));
+}
+
+
+  // ---------------- Send to server ----------------
+  try {
+    const res = await fetch(`/send_draft/${data.project_id}`, { method: "POST", body: formData });
+    const result = await res.json();
+
+    if (result.success) {
       localStorage.removeItem(key);
-      alert("✅ Draft successfully uploaded to server");
+      alert("✅ Draft uploaded to server");
       location.reload();
     } else {
-      alert("❌ Failed: " + (res.message || "Unknown error"));
+      alert("❌ Failed: " + (result.message || "Unknown error"));
     }
-  })
-  .catch(err => {
+  } catch (err) {
     alert("❌ Error sending draft: " + err);
-  });
+  }
 }
+
+
+
+
+document.querySelectorAll(".sendDraftBtn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const key = btn.dataset.key;
+    await sendDraft(key);
+  });
+});
+
+
+
 </script>
 
 
