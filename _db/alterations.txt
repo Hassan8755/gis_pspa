@@ -1,5 +1,14 @@
-27-01-2026
+28-01-2026
 Web Server: 
 Local Azhan: 
-Local Hassan: 
+Local Hassan: yes
+
+ALTER TABLE project_edits_pending
+ADD COLUMN approver_id INT NULL AFTER editor_user_id,
+ADD COLUMN approved_at DATETIME NULL AFTER approver_id,
+ADD COLUMN rejected_at DATETIME NULL AFTER approved_at,
+ADD COLUMN remarks VARCHAR(255) NULL AFTER rejected_at,
+ADD COLUMN progress_type ENUM('standalone','cluster') DEFAULT 'standalone' AFTER remarks,
+ADD COLUMN change_summary VARCHAR(255) NULL AFTER progress_type;
+
 
