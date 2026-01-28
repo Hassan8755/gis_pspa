@@ -3469,7 +3469,22 @@ def save_project_update(project_id):
 
     return redirect(url_for("update_project", project_id=project_id))
 
-
+@app.route("/db/full_master")
+def full_master():
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        cur.execute("""
+            SELECT id, name, zone, division, district, tehsil, category
+            FROM project_summary_table
+        """)
+        data = cur.fetchall()
+        cur.close()
+        conn.close()
+        return jsonify(data)
+    except Exception as e:
+        print("Error fetching master data:", e)
+        return jsonify([]), 500
 
 
 

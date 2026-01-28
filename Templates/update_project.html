@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 {% block content %}
 
@@ -56,7 +55,15 @@
             <option value="">-- Select Project --</option>
           </select>
         </div>
+        <div class="col-12 mb-3">
+  <button type="button" id="downloadMasterBtn" class="btn btn-primary">
+    ⬇️ Download Master Data
+  </button>
+</div>
       </div>
+
+      
+
 
       
 
@@ -186,204 +193,162 @@ document.addEventListener("click", function (e) {
 </div>
 
 <!-- ====================== 🔹 JS: Dependent Dropdowns + Load Project ====================== -->
+<script>
+document.getElementById("downloadMasterBtn")
+  ?.addEventListener("click", async ()=>{
+
+    try {
+        const res = await fetch("/db/full_master");
+        console.log("Fetch status:", res.status);
+
+        if(!res.ok) throw new Error("Network response not ok");
+
+        const data = await res.json();
+        console.log("Master Data:", data);
+
+        localStorage.setItem("MASTER_DATA", JSON.stringify(data));
+
+        alert("✅ Master data downloaded successfully!");
+
+        // ✅ AB SAFE HAI
+        loadZonesOffline();
+
+    } catch(err) {
+        console.error("❌ Failed to download master data:", err);
+        alert("❌ Failed to download master data. Check internet or server.");
+    }
+});
+</script>
+
+
 
 <script>
-window.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("DOMContentLoaded", function () {
 
-    // ---------------- Load Zone ----------------
+  const zoneSelect = document.getElementById("zoneSelect");
+  const divisionSelect = document.getElementById("divisionSelect");
+  const districtSelect = document.getElementById("districtSelect");
+  const tehsilSelect = document.getElementById("tehsilSelect");
+  const categorySelect = document.getElementById("categorySelect");
+  const projectSelect = document.getElementById("projectSelect");
 
+  function getMasterData(){
+    return JSON.parse(localStorage.getItem("MASTER_DATA") || "[]");
+  }
 
-    async function loadZones() {
-        let zones = [];
-        try {
-            const res = await fetch("/db/zones"); // server endpoint returning list of zones
-            zones = await res.json();
-            localStorage.setItem("zones", JSON.stringify(zones));
-        } catch {
-            zones = JSON.parse(localStorage.getItem("zones") || "[]");
-        }
-        zoneSelect.innerHTML = '<option value="">-- Select Zone --</option>';
-        zones.forEach(z => zoneSelect.add(new Option(z, z)));
-    }
-    loadZones();
-    const zoneSelect = document.getElementById("zoneSelect");
-    const divisionSelect = document.getElementById("divisionSelect");
-    const districtSelect = document.getElementById("districtSelect");
-    const tehsilSelect = document.getElementById("tehsilSelect");
-    const categorySelect = document.getElementById("categorySelect");
-    const projectSelect = document.getElementById("projectSelect");
-
-
-    // ---------------- Load dropdown options ----------------
-    async function loadOptionsOffline(cacheKey, url, select, label) {
-        select.innerHTML = `<option>Loading...</option>`;
-        let data = [];
-        try {
-            const res = await fetch(url);
-            data = await res.json();
-            localStorage.setItem(cacheKey, JSON.stringify(data));
-        } catch {
-            data = JSON.parse(localStorage.getItem(cacheKey) || "[]");
-        }
-
-        select.innerHTML = `<option value="">-- Select ${label} --</option>`;
-        data.forEach(v => {
-            if (typeof v === "string") {
-                select.add(new Option(v, v));
-            } else {
-                select.add(new Option(v.name, v.id)); // value = id, text = name
-            }
-        });
-        return true;
+  // ✅ FUNCTION YAHAN DEFINE
+  window.loadZonesOffline = function (){
+    const data = getMasterData();
+    if(!data.length){
+      console.warn("❌ MASTER_DATA empty");
+      return;
     }
 
-    // ---------------- Apply PRESELECT ----------------
-        zoneSelect.addEventListener("change", async () => {
-        const zone = zoneSelect.value;
+    const zones = [...new Set(data.map(d=>d.zone))];
+    zoneSelect.innerHTML = '<option value="">-- Select Zone --</option>';
+    zones.forEach(z=>zoneSelect.add(new Option(z,z)));
+  }
 
-        // reset chain
-        divisionSelect.innerHTML = '<option value="">-- Select Division --</option>';
-        districtSelect.innerHTML = '<option value="">-- Select District --</option>';
-        tehsilSelect.innerHTML = '<option value="">-- Select Tehsil --</option>';
-        categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
-        projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+  // 🔁 Page load par auto load
+  if(localStorage.getItem("MASTER_DATA")){
+    loadZonesOffline();
+  }
 
-        if (!zone) return;
 
-        await loadOptionsOffline(
-            "divisions_" + zone,
-            `/db/divisions/${zone}`,
-            divisionSelect,
-            "Division"
-        );
-    });
-divisionSelect.addEventListener("change", async () => {
-    const division = divisionSelect.value;
+
+  zoneSelect.addEventListener("change", ()=>{
     const zone = zoneSelect.value;
+    const data = getMasterData();
 
-    districtSelect.innerHTML = '<option value="">-- Select District --</option>';
-    tehsilSelect.innerHTML = '<option value="">-- Select Tehsil --</option>';
-    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
-    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+    const divisions = [...new Set(
+      data.filter(d=>d.zone===zone).map(d=>d.division)
+    )];
 
-    if (!division) return;
+    divisionSelect.innerHTML='<option value="">-- Select Division --</option>';
+    divisions.forEach(d=>divisionSelect.add(new Option(d,d)));
+  });
 
-    await loadOptionsOffline(
-        `districts_${zone}_${division}`,
-        `/db/districts/${zone}/${division}`,
-        districtSelect,
-        "District"
-    );
-});
-districtSelect.addEventListener("change", async () => {
-    const zone = zoneSelect.value;
-    const division = divisionSelect.value;
-    const district = districtSelect.value;
+  divisionSelect.addEventListener("change", ()=>{
+    const data = getMasterData();
+    const districts = [...new Set(
+      data.filter(d =>
+        d.zone===zoneSelect.value &&
+        d.division===divisionSelect.value
+      ).map(d=>d.district)
+    )];
 
-    tehsilSelect.innerHTML = '<option value="">-- Select Tehsil --</option>';
-    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
-    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+    districtSelect.innerHTML='<option value="">-- Select District --</option>';
+    districts.forEach(d=>districtSelect.add(new Option(d,d)));
+  });
 
-    if (!district) return;
+  districtSelect.addEventListener("change", ()=>{
+    const data = getMasterData();
+    const tehsils=[...new Set(
+      data.filter(d =>
+        d.zone===zoneSelect.value &&
+        d.division===divisionSelect.value &&
+        d.district===districtSelect.value
+      ).map(d=>d.tehsil)
+    )];
 
-    await loadOptionsOffline(
-        `tehsils_${zone}_${division}_${district}`,
-        `/db/tehsils/${zone}/${division}/${district}`,
-        tehsilSelect,
-        "Tehsil"
-    );
-});
-tehsilSelect.addEventListener("change", async () => {
-    const { value: zone } = zoneSelect;
-    const { value: division } = divisionSelect;
-    const { value: district } = districtSelect;
-    const { value: tehsil } = tehsilSelect;
+    tehsilSelect.innerHTML='<option value="">-- Select Tehsil --</option>';
+    tehsils.forEach(t=>tehsilSelect.add(new Option(t,t)));
+  });
 
-    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
-    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+ tehsilSelect.addEventListener("change", ()=>{
 
-    if (!tehsil) return;
+  const data = getMasterData();
 
-    await loadOptionsOffline(
-        `categories_${zone}_${division}_${district}_${tehsil}`,
-        `/db/categories/${zone}/${division}/${district}/${tehsil}`,
-        categorySelect,
-        "Category"
-    );
-});
-categorySelect.addEventListener("change", async () => {
-    const zone = zoneSelect.value;
-    const division = divisionSelect.value;
-    const district = districtSelect.value;
-    const tehsil = tehsilSelect.value;
-    const category = categorySelect.value;
+  // 🔴 RESET category & project
+  categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
+  projectSelect.innerHTML  = '<option value="">-- Select Project --</option>';
 
-    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+  // ✅ UNIQUE categories (case-insensitive)
+  const seen = new Set();
+  const cats = [];
 
-    if (!category) return;
+  data.forEach(d => {
+    if (
+      d.zone === zoneSelect.value &&
+      d.division === divisionSelect.value &&
+      d.district === districtSelect.value &&
+      d.tehsil === tehsilSelect.value
+    ) {
+      const key = (d.category || "").toLowerCase().trim();
+      if (!seen.has(key)) {
+        seen.add(key);
+        cats.push(d.category.trim());
+      }
+    }
+  });
 
-    await loadOptionsOffline(
-        `projects_${category}`,
-        `/db/projects_by_category?zone=${zone}&division=${division}&district=${district}&tehsil=${tehsil}&category=${category}`,
-        projectSelect,
-        "Project"
-    );
+  cats.forEach(c => categorySelect.add(new Option(c, c)));
 });
 
-    async function applyPreselect() {
-  if (!PRESELECT?.zone) return;
 
-  zoneSelect.value = PRESELECT.zone;
-  await loadOptionsOffline(
-    "divisions_" + PRESELECT.zone,
-    `/db/divisions/${PRESELECT.zone}`,
-    divisionSelect,
-    "Division"
+  categorySelect.addEventListener("change", ()=>{
+
+  const data = getMasterData();
+
+  projectSelect.innerHTML =
+    '<option value="">-- Select Project --</option>';
+
+  const projects = data.filter(d =>
+    d.zone === zoneSelect.value &&
+    d.division === divisionSelect.value &&
+    d.district === districtSelect.value &&
+    d.tehsil === tehsilSelect.value &&
+    d.category?.toLowerCase().trim() ===
+    categorySelect.value.toLowerCase().trim()
   );
-  divisionSelect.value = PRESELECT.division;
 
-  await loadOptionsOffline(
-    `districts_${PRESELECT.zone}_${PRESELECT.division}`,
-    `/db/districts/${PRESELECT.zone}/${PRESELECT.division}`,
-    districtSelect,
-    "District"
-  );
-  districtSelect.value = PRESELECT.district;
+  projects.forEach(p=>{
+    projectSelect.add(
+      new Option(p.name || p.project_name, p.id)
+    );
+  });
 
-  await loadOptionsOffline(
-    `tehsils_${PRESELECT.zone}_${PRESELECT.division}_${PRESELECT.district}`,
-    `/db/tehsils/${PRESELECT.zone}/${PRESELECT.division}/${PRESELECT.district}`,
-    tehsilSelect,
-    "Tehsil"
-  );
-  tehsilSelect.value = PRESELECT.tehsil;
-
-  await loadOptionsOffline(
-    `categories_${PRESELECT.zone}_${PRESELECT.division}_${PRESELECT.district}_${PRESELECT.tehsil}`,
-    `/db/categories/${PRESELECT.zone}/${PRESELECT.division}/${PRESELECT.district}/${PRESELECT.tehsil}`,
-    categorySelect,
-    "Category"
-  );
-  categorySelect.value = PRESELECT.category;
-await loadOptionsOffline(
-    `projects_${PRESELECT.category}`,
-    `/db/projects_by_category?zone=${PRESELECT.zone}&division=${PRESELECT.division}&district=${PRESELECT.district}&tehsil=${PRESELECT.tehsil}&category=${PRESELECT.category}`,
-    projectSelect,
-    "Project"
-);
-
-// Force string type for safety
-projectSelect.value = String(PRESELECT.project_id);
-
-// If still not selected (timing issue), retry after tiny delay
-if (projectSelect.value !== String(PRESELECT.project_id)) {
-    setTimeout(()=> {
-        projectSelect.value = String(PRESELECT.project_id);
-        projectSelect.dispatchEvent(new Event('change')); // trigger form load
-    }, 50);
-}
-
-}
+});
 
 
     // ---------------- Cluster Blocks ----------------
@@ -668,9 +633,9 @@ if (projectSelect.value !== String(PRESELECT.project_id)) {
         });
 
     });
-applyPreselect();
 
 });
+
 </script>
 
 <script>
@@ -717,29 +682,7 @@ function fileToBase64(file){
 }
 </script>
 
-<!-- ==== code start of solar and fp installad java ====-->
-<script>
-function updateTotal(className, displayId) {
- let total = 0;
- document.querySelectorAll("." + className).forEach(cb => {
-   if (cb.checked) total += parseFloat(cb.dataset.percent);
- });
- 
- document.getElementById(displayId).innerText = total.toFixed(2) + "%";
-}
 
-document.querySelectorAll(".fpCheck").forEach(cb =>
- cb.addEventListener("change", () => updateTotal("fpCheck","fpTotal"))
-);
-
-document.querySelectorAll(".solarCheck").forEach(cb =>
- cb.addEventListener("change", () => updateTotal("solarCheck","solarTotal"))
-);
-
-// initial
-updateTotal("fpCheck","fpTotal");
-updateTotal("solarCheck","solarTotal");
-</script>
 
 
 
