@@ -3495,18 +3495,40 @@ def full_master_incremental():
     cur = conn.cursor(dictionary=True)
 
     cur.execute("""
-        SELECT *
+        SELECT 
+            id, zone, division, district, tehsil, category, name AS project_name,
+            
+            -- Cluster Progress
+            cluster_civil_1, cluster_civil_2, cluster_civil_3, cluster_civil_4, cluster_civil_5,
+            cluster_civil_6, cluster_civil_7, cluster_civil_8, cluster_civil_9,
+            cluster_ohr_1, cluster_ohr_2, cluster_ohr_3, cluster_ohr_4, cluster_ohr_5,
+            cluster_pipeline_1, cluster_pipeline_2, cluster_pipeline_3,
+            cluster_markaz_1, cluster_markaz_2, cluster_markaz_3, cluster_markaz_4,
+            cluster_markaz_5, cluster_markaz_6, cluster_markaz_7, cluster_markaz_8,
+            cluster_electricity_1, cluster_electricity_2, cluster_electricity_3, cluster_electricity_4,
+            cluster_commissioning,
+
+            -- Standalone Progress
+            civil_work_1, civil_work_2, civil_work_3, civil_work_4, civil_work_5, civil_work_6, civil_work_7, civil_work_8,
+            electricity_1, electricity_2, electricity_3, electricity_4,
+            fp_1, fp_2,
+            solar_1, solar_2, solar_3,
+            commissioned,
+
+            -- Plant type & attachments
+            plant_type, attachments_list
+
         FROM project_summary_table
         WHERE id > %s
         ORDER BY id ASC
     """, (last_id,))
 
     data = cur.fetchall()
-
     cur.close()
     conn.close()
 
     return jsonify(data)
+
 
 
 
