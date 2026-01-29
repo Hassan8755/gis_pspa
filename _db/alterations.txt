@@ -12,9 +12,9 @@ ADD COLUMN progress_type ENUM('standalone','cluster') NULL AFTER remarks,
 ADD COLUMN change_summary VARCHAR(255) NULL AFTER progress_type;
 
 29-01-2026
-Web Server: 
+Web Server: Yes
 Local Azhan: 
-Local Hassan: yes
+Local Hassan: Yes
 
 ALTER TABLE project_summary_table
 ADD COLUMN electricity_4 FLOAT DEFAULT 0 AFTER electricity_3,
