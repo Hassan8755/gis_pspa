@@ -1,7 +1,7 @@
 28-01-2026
-Web Server: 
+Web Server: Yes
 Local Azhan: 
-Local Hassan: yes
+Local Hassan: Yes
 
 ALTER TABLE project_edits_pending
 ADD COLUMN approver_id INT NULL AFTER editor_user_id,
