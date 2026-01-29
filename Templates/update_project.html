@@ -444,7 +444,7 @@ document.getElementById("downloadMasterBtn")
             plantTypeSelect.value = project.plant_type;
         }
 
-        const attachments = project.attachments_list || [];
+        const attachments = project.attachments || [];
 
         if(project.category.toLowerCase() === "cluster") {
             // -------- Cluster Form --------
