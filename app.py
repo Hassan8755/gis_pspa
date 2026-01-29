@@ -3485,26 +3485,27 @@ def save_project_update(project_id):
 #     except Exception as e:
 #         print("Error fetching master data:", e)
 #         return jsonify([]), 500
-@app.route("/db/full_master")
-def full_master():
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor(dictionary=True)
+@app.route("/db/full_master_incremental")
+def full_master_incremental():
+    last_id = request.args.get("last_id", 0, type=int)
 
-        cur.execute("""
-            SELECT *
-            FROM project_summary_table
-        """)
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
 
-        data = cur.fetchall()
-        cur.close()
-        conn.close()
+    cur.execute("""
+        SELECT *
+        FROM project_summary_table
+        WHERE id > %s
+        ORDER BY id ASC
+    """, (last_id,))
 
-        return jsonify(data)
+    data = cur.fetchall()
 
-    except Exception as e:
-        print("Error fetching master data:", e)
-        return jsonify([]), 500
+    cur.close()
+    conn.close()
+
+    return jsonify(data)
+
 
 
 

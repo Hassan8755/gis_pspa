@@ -194,31 +194,51 @@ document.addEventListener("click", function (e) {
 
 <!-- ====================== 🔹 JS: Dependent Dropdowns + Load Project ====================== -->
 <script>
+function getMasterData(){
+  return JSON.parse(localStorage.getItem("MASTER_DATA") || "[]");
+}
+
+function getLastId(){
+  const data = getMasterData();
+  if(!data.length) return 0;
+  return Math.max(...data.map(d => d.id));
+}
+
 document.getElementById("downloadMasterBtn")
   ?.addEventListener("click", async ()=>{
 
     try {
-        const res = await fetch("/db/full_master");
-        console.log("Fetch status:", res.status);
+        const lastId = getLastId();
 
-        if(!res.ok) throw new Error("Network response not ok");
+        const res = await fetch(
+          `/db/full_master_incremental?last_id=${lastId}`
+        );
 
-        const data = await res.json();
-        console.log("Master Data:", data);
+        if(!res.ok) throw new Error("Network error");
 
-        localStorage.setItem("MASTER_DATA", JSON.stringify(data));
+        const newData = await res.json();
 
-        alert("✅ Master data downloaded successfully!");
+        if(!newData.length){
+          alert("✅ Already up to date. No new data found.");
+          return;
+        }
 
-        // ✅ AB SAFE HAI
+        const existing = getMasterData();
+        const merged = existing.concat(newData);
+
+        localStorage.setItem("MASTER_DATA", JSON.stringify(merged));
+
+        alert(`✅ ${newData.length} new projects downloaded`);
+
         loadZonesOffline();
 
-    } catch(err) {
-        console.error("❌ Failed to download master data:", err);
-        alert("❌ Failed to download master data. Check internet or server.");
+    } catch(err){
+        console.error("❌ Sync failed:", err);
+        alert("❌ Sync failed. Check internet or server.");
     }
 });
 </script>
+
 
 
 
