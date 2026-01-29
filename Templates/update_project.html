@@ -406,8 +406,14 @@ document.getElementById("downloadMasterBtn")
         }
 
         projectForm.action = `/update_project/${projectId}`;
-        const res = await fetch(`/get_project_data/${projectId}`);
-        const project = await res.json();
+        const data = getMasterData();
+        const project = data.find(p => p.id == projectId);
+        
+        if(!project){
+          alert("❌ Project data not available offline");
+          return;
+        }
+
 
 
         // ---------------- Plant Type ----------------
@@ -575,7 +581,7 @@ document.getElementById("downloadMasterBtn")
             
                 const commCheck = document.querySelector("input[name='commissioned']");
                 if(commCheck && commCheck.checked) comm = 5; // aapka commPercent
-    document.querySelector("#commP") ? document.querySelector("#commP").innerText = comm + "%" : null;
+                document.querySelector("#commP") ? document.querySelector("#commP").innerText = comm + "%" : null;
             }
             
             // Apply to all checkboxes
