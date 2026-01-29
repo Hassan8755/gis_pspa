@@ -3056,7 +3056,7 @@ def save_project_update(project_id):
 
         # ---------------- DEFAULT PERCENTAGES ----------------
         civilPerc = [10,15,5,20,20,10,10,10]
-        elecPerc = [25,50,25]
+        elecPerc = [25,25,25,25]
         fpPercent = 30
         solarPercent = 5
         commPercent = 5
@@ -3067,7 +3067,7 @@ def save_project_update(project_id):
             "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
             "cluster_markaz_1": 1, "cluster_markaz_2": 5, "cluster_markaz_3": 5, "cluster_markaz_4": 2,
             "cluster_markaz_5": 3, "cluster_markaz_6": 2, "cluster_markaz_7": 1, "cluster_markaz_8": 1,
-            "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5, "cluster_electricity_3": 1.25,
+            "cluster_electricity_1": 1.25, "cluster_electricity_2": 1.25, "cluster_electricity_3": 1.25, "cluster_electricity_4": 1.25,
             "cluster_commissioning": 5
         }
 
@@ -3095,8 +3095,9 @@ def save_project_update(project_id):
                 for i in range(1, 9):
                     draft_data[f"civil_work_{i}"] = civilPerc[i-1] if data.get(f"civil_work_{i}") in ["on","1","true"] else 0.0
                 # Electricity
-                for i in range(1, 4):
+                for i in range(1, 5):   # 🔥 4 fields now
                     draft_data[f"electricity_{i}"] = elecPerc[i-1] if data.get(f"electricity_{i}") in ["on","1","true"] else 0.0
+
                 # FP / Solar / Commissioned
                 fp1 = 10 if data.get("fp_1") in ["on", "1", "true"] else 0
                 fp2 = 20 if data.get("fp_2") in ["on", "1", "true"] else 0
@@ -3177,12 +3178,13 @@ def save_project_update(project_id):
                 TOTAL_ELECT = 5
                 elec_weights = elecPerc
                 
-                for i in range(1,4):
+                for i in range(1,5):   # 🔥 4 electricity fields
                     field = f"electricity_{i}"
                     if data.get(field) in ["on","1","true"]:
                         update_data[field] = round((elec_weights[i-1] / 100) * TOTAL_ELECT, 2)
                     else:
                         update_data[field] = 0.0
+
 
                 # FP Installed
                 fp1 = 10 if data.get("fp_1") in ["on", "1", "true"] else 0
@@ -3374,7 +3376,7 @@ def save_project_update(project_id):
                 # Electricity
                 TOTAL_ELECT = 5
                 elec_weights = elecPerc
-                for i in range(1, 4):
+                for i in range(1, 5): # 4 electricity fields
                     field = f"electricity_{i}"
                     checkbox_value = data.get(field)
                     if checkbox_value in ["on", "1", "true"]:

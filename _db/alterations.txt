@@ -11,4 +11,11 @@ ADD COLUMN remarks VARCHAR(255) NULL AFTER rejected_at,
 ADD COLUMN progress_type ENUM('standalone','cluster') NULL AFTER remarks,
 ADD COLUMN change_summary VARCHAR(255) NULL AFTER progress_type;
 
+29-01-2026
+Web Server: 
+Local Azhan: 
+Local Hassan: yes
 
+ALTER TABLE project_summary_table
+ADD COLUMN electricity_4 FLOAT DEFAULT 0 AFTER electricity_3,
+ADD COLUMN cluster_electricity_4 FLOAT DEFAULT 0 AFTER cluster_electricity_3;
