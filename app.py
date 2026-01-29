@@ -3516,7 +3516,7 @@ def full_master_incremental():
             commissioned,
 
             -- Plant type & attachments
-            plant_type, attachments_list
+            plant_type, attachments
 
         FROM project_summary_table
         WHERE id > %s
@@ -3524,10 +3524,22 @@ def full_master_incremental():
     """, (last_id,))
 
     data = cur.fetchall()
+
+    # ---------------- Attachments JSON decode ----------------
+    for row in data:
+        if row.get("attachments"):
+            try:
+                row["attachments"] = json.loads(row["attachments"])
+            except:
+                row["attachments"] = []
+        else:
+            row["attachments"] = []
+
     cur.close()
     conn.close()
 
     return jsonify(data)
+
 
 
 
