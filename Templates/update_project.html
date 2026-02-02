@@ -207,66 +207,118 @@ document.addEventListener("click", function (e) {
 
 <!-- ====================== 🔹 JS: Dependent Dropdowns + Load Project ====================== -->
 <script>
-function getMasterData(){
-  try{
-    return JSON.parse(localStorage.getItem("MASTER_DATA")) || [];
-  }catch(e){
-    return [];
-  }
+// ================= IndexedDB Helper =================
+function openDB() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open("ProjectDB", 1);
+
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+
+            if (!db.objectStoreNames.contains("master_data")) {
+                const store = db.createObjectStore("master_data", { keyPath: "id" });
+                store.createIndex("zone", "zone", { unique: false });
+            }
+
+            if (!db.objectStoreNames.contains("drafts")) {
+                db.createObjectStore("drafts", { keyPath: "project_id" });
+            }
+        };
+
+        request.onsuccess = (event) => resolve(event.target.result);
+        request.onerror  = (event) => reject(event.target.error);
+    });
 }
 
-function getLastId(){
-  const data = getMasterData();
-  if(!data.length) return 0;
-  return Math.max(...data.map(d => Number(d.id) || 0));
+// ================= Save Master Data =================
+async function saveMasterData(dataArray) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("master_data", "readwrite");
+        const store = tx.objectStore("master_data");
+
+        dataArray.forEach(item => store.put(item));
+
+        tx.oncomplete = () => resolve(true);
+        tx.onerror    = () => reject(tx.error);
+    });
 }
 
-document.getElementById("downloadMasterBtn")
-?.addEventListener("click", async ()=>{
+// ================= Get All Master Data =================
+async function getMasterDataFromDB(){
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("master_data", "readonly");
+        const store = tx.objectStore("master_data");
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror   = () => reject(req.error);
+    });
+}
 
-  try{
-    const lastId = getLastId();
+// ================= Get Last ID =================
+async function getLastIdFromDB(){
+    const data = await getMasterDataFromDB();
+    if (!data.length) return 0;
+    return Math.max(...data.map(d => Number(d.id) || 0));
+}
 
-    const res = await fetch(`/db/full_master_incremental?last_id=${lastId}`);
-    if(!res.ok) throw new Error("Server not responding");
+// ================= Check IndexedDB (Debug) =================
+async function checkMasterData() {
+    try {
+        const data = await getMasterDataFromDB();
+        console.log("✅ MASTER_DATA in IndexedDB:", data);
+        alert(`IndexedDB has ${data.length} projects`);
+    } catch (err) {
+        console.error("❌ IndexedDB check failed:", err);
+    }
+}
 
-    const newData = await res.json();
+// ================= DOM Ready =================
+document.addEventListener("DOMContentLoaded", async () => {
 
-    if(!Array.isArray(newData) || newData.length === 0){
-      alert("✅ Already up to date");
-      return;
+    // 🔹 Just DB check
+    try {
+        const db = await openDB();
+        console.log("✅ IndexedDB ready", db);
+    } catch (err) {
+        console.error("❌ IndexedDB failed", err);
     }
 
-    const existing = getMasterData();
+    // 🔹 Download Master Button
+    const btn = document.getElementById("downloadMasterBtn");
+    if (!btn) return;
 
-    // ✅ DUPLICATE PREVENTION (VERY IMPORTANT)
-    const existingIds = new Set(existing.map(d => d.id));
-    const filtered = newData.filter(d => !existingIds.has(d.id));
+    btn.addEventListener("click", async () => {
+        try {
+            const lastId = await getLastIdFromDB();
 
-    if(!filtered.length){
-      alert("✅ No new unique projects found");
-      return;
-    }
+            const res = await fetch(`/db/full_master_incremental?last_id=${lastId}`);
+            if (!res.ok) throw new Error("Server not responding");
 
-    const merged = existing.concat(filtered);
+            const newData = await res.json();
+            if (!Array.isArray(newData) || !newData.length) {
+                alert("✅ Already up to date");
+                return;
+            }
 
-    // ✅ QUOTA SAFETY CHECK
-    const sizeInMB = (JSON.stringify(merged).length / 1024 / 1024).toFixed(2);
-    if(sizeInMB > 4.5){
-      alert("⚠️ Local storage almost full. Please clear offline data.");
-      return;
-    }
+            // Save to IndexedDB
+            await saveMasterData(newData);
 
-    localStorage.setItem("MASTER_DATA", JSON.stringify(merged));
+            // Load zones AFTER save
+            if (typeof loadZonesOffline === "function") {
+                await loadZonesOffline();
+            }
 
-    alert(`✅ ${filtered.length} new projects downloaded`);
-    loadZonesOffline();
+            alert(`✅ ${newData.length} new projects downloaded`);
+        } catch (err) {
+            console.error("❌ FULL ERROR 👉", err);
+            alert(err.message || "Sync failed");
+        }
+    });
 
-  }catch(err){
-    console.error("❌ FULL ERROR 👉", err);
-    alert(err.message || "Sync failed");
-  }
-
+    // 🔹 Optional: auto check
+    // checkMasterData();
 });
 </script>
 
@@ -274,43 +326,71 @@ document.getElementById("downloadMasterBtn")
 
 
 
+
 <script>
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
 
   const zoneSelect = document.getElementById("zoneSelect");
-  const divisionSelect = document.getElementById("divisionSelect");
-  const districtSelect = document.getElementById("districtSelect");
-  const tehsilSelect = document.getElementById("tehsilSelect");
-  const categorySelect = document.getElementById("categorySelect");
-  const projectSelect = document.getElementById("projectSelect");
+const divisionSelect = document.getElementById("divisionSelect");
+const districtSelect = document.getElementById("districtSelect");
+const tehsilSelect = document.getElementById("tehsilSelect");
+const categorySelect = document.getElementById("categorySelect");
+const projectSelect = document.getElementById("projectSelect");
 
-  function getMasterData(){
-    return JSON.parse(localStorage.getItem("MASTER_DATA") || "[]");
+async function getMasterData(){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("master_data", "readonly");
+    const store = tx.objectStore("master_data");
+    const req = store.getAll();
+
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror   = () => reject(req.error);
+  });
+}
+
+
+// ✅ FUNCTION PEHLE DEFINE
+window.loadZonesOffline = async function (){
+  const data = await getMasterData();
+  if(!data.length){
+    console.warn("❌ MASTER_DATA empty");
+    return;
   }
 
-  // ✅ FUNCTION YAHAN DEFINE
-  window.loadZonesOffline = function (){
-    const data = getMasterData();
-    if(!data.length){
-      console.warn("❌ MASTER_DATA empty");
-      return;
+  const zones = [...new Set(data.map(d=>d.zone).filter(Boolean))];
+  zoneSelect.innerHTML = '<option value="">-- Select Zone --</option>';
+  zones.forEach(z=>zoneSelect.add(new Option(z,z)));
+};
+
+  // 🔥 🔥 🔥  YAHAN ADD KARO  🔥 🔥 🔥
+  const data = await getMasterData();
+  console.log("📦 Data for zones:", data.length);
+
+  if(!data.length){
+    const res = await fetch("/db/full_master_incremental?last_id=0");
+    const serverData = await res.json();
+    if(serverData.length){
+      await saveMasterData(serverData);
     }
-
-    const zones = [...new Set(data.map(d=>d.zone))];
-    zoneSelect.innerHTML = '<option value="">-- Select Zone --</option>';
-    zones.forEach(z=>zoneSelect.add(new Option(z,z)));
   }
+
+  await loadZonesOffline(); 
+
+
+
 
   // 🔁 Page load par auto load
-  if(localStorage.getItem("MASTER_DATA")){
-    loadZonesOffline();
-  }
+//  if(localStorage.getItem("MASTER_DATA")){
+//    loadZonesOffline();
+ // }
+ 
 
 
 
-  zoneSelect.addEventListener("change", ()=>{
+  zoneSelect.addEventListener("change", async ()=>{
     const zone = zoneSelect.value;
-    const data = getMasterData();
+    const data = await getMasterData();
 
     const divisions = [...new Set(
       data.filter(d=>d.zone===zone).map(d=>d.division)
@@ -320,8 +400,8 @@ document.getElementById("downloadMasterBtn")
     divisions.forEach(d=>divisionSelect.add(new Option(d,d)));
   });
 
-  divisionSelect.addEventListener("change", ()=>{
-    const data = getMasterData();
+  divisionSelect.addEventListener("change", async ()=>{
+    const data = await getMasterData();
     const districts = [...new Set(
       data.filter(d =>
         d.zone===zoneSelect.value &&
@@ -333,8 +413,8 @@ document.getElementById("downloadMasterBtn")
     districts.forEach(d=>districtSelect.add(new Option(d,d)));
   });
 
-  districtSelect.addEventListener("change", ()=>{
-    const data = getMasterData();
+  districtSelect.addEventListener("change", async ()=>{
+    const data = await getMasterData();
     const tehsils=[...new Set(
       data.filter(d =>
         d.zone===zoneSelect.value &&
@@ -347,9 +427,8 @@ document.getElementById("downloadMasterBtn")
     tehsils.forEach(t=>tehsilSelect.add(new Option(t,t)));
   });
 
- tehsilSelect.addEventListener("change", ()=>{
-
-  const data = getMasterData();
+ tehsilSelect.addEventListener("change", async ()=>{
+  const data = await getMasterData();
 
   // 🔴 RESET category & project
   categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
@@ -378,9 +457,8 @@ document.getElementById("downloadMasterBtn")
 });
 
 
-  categorySelect.addEventListener("change", ()=>{
-
-  const data = getMasterData();
+  categorySelect.addEventListener("change", async ()=>{
+  const data = await getMasterData();
 
   projectSelect.innerHTML =
     '<option value="">-- Select Project --</option>';
@@ -460,7 +538,7 @@ document.getElementById("downloadMasterBtn")
         }
 
         projectForm.action = `/update_project/${projectId}`;
-        const data = getMasterData();
+        const data = await getMasterData();
         const project = data.find(p => p.id == projectId);
         
         if(!project){
