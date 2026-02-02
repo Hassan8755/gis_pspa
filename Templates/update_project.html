@@ -208,50 +208,68 @@ document.addEventListener("click", function (e) {
 <!-- ====================== 🔹 JS: Dependent Dropdowns + Load Project ====================== -->
 <script>
 function getMasterData(){
-  return JSON.parse(localStorage.getItem("MASTER_DATA") || "[]");
+  try{
+    return JSON.parse(localStorage.getItem("MASTER_DATA")) || [];
+  }catch(e){
+    return [];
+  }
 }
 
 function getLastId(){
   const data = getMasterData();
   if(!data.length) return 0;
-  return Math.max(...data.map(d => d.id));
+  return Math.max(...data.map(d => Number(d.id) || 0));
 }
 
 document.getElementById("downloadMasterBtn")
-  ?.addEventListener("click", async ()=>{
+?.addEventListener("click", async ()=>{
 
-    try {
-        const lastId = getLastId();
+  try{
+    const lastId = getLastId();
 
-        const res = await fetch(
-          `/db/full_master_incremental?last_id=${lastId}`
-        );
+    const res = await fetch(`/db/full_master_incremental?last_id=${lastId}`);
+    if(!res.ok) throw new Error("Server not responding");
 
-        if(!res.ok) throw new Error("Network error");
+    const newData = await res.json();
 
-        const newData = await res.json();
+    if(!Array.isArray(newData) || newData.length === 0){
+      alert("✅ Already up to date");
+      return;
+    }
 
-        if(!newData.length){
-          alert("✅ Already up to date. No new data found.");
-          return;
-        }
+    const existing = getMasterData();
 
-        const existing = getMasterData();
-        const merged = existing.concat(newData);
+    // ✅ DUPLICATE PREVENTION (VERY IMPORTANT)
+    const existingIds = new Set(existing.map(d => d.id));
+    const filtered = newData.filter(d => !existingIds.has(d.id));
 
-        localStorage.setItem("MASTER_DATA", JSON.stringify(merged));
+    if(!filtered.length){
+      alert("✅ No new unique projects found");
+      return;
+    }
 
-        alert(`✅ ${newData.length} new projects downloaded`);
+    const merged = existing.concat(filtered);
 
-        loadZonesOffline();
+    // ✅ QUOTA SAFETY CHECK
+    const sizeInMB = (JSON.stringify(merged).length / 1024 / 1024).toFixed(2);
+    if(sizeInMB > 4.5){
+      alert("⚠️ Local storage almost full. Please clear offline data.");
+      return;
+    }
 
-    } catch(err){
-    console.error("FULL ERROR 👉", err);
-    alert(err.message || "Server error");
-}
+    localStorage.setItem("MASTER_DATA", JSON.stringify(merged));
+
+    alert(`✅ ${filtered.length} new projects downloaded`);
+    loadZonesOffline();
+
+  }catch(err){
+    console.error("❌ FULL ERROR 👉", err);
+    alert(err.message || "Sync failed");
+  }
 
 });
 </script>
+
 
 
 
