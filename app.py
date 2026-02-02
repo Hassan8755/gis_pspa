@@ -3487,59 +3487,122 @@ def save_project_update(project_id):
 #     except Exception as e:
 #         print("Error fetching master data:", e)
 #         return jsonify([]), 500
+
+
+import json
+
+# @app.route("/db/full_master_incremental")
+# def full_master_incremental():
+#     last_id = request.args.get("last_id", 0, type=int)
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT 
+#             id, zone, division, district, tehsil, category, name AS project_name,
+            
+#             -- Cluster Progress
+#             cluster_civil_1, cluster_civil_2, cluster_civil_3, cluster_civil_4, cluster_civil_5,
+#             cluster_civil_6, cluster_civil_7, cluster_civil_8, cluster_civil_9,
+#             cluster_ohr_1, cluster_ohr_2, cluster_ohr_3, cluster_ohr_4, cluster_ohr_5,
+#             cluster_pipeline_1, cluster_pipeline_2, cluster_pipeline_3,
+#             cluster_markaz_1, cluster_markaz_2, cluster_markaz_3, cluster_markaz_4,
+#             cluster_markaz_5, cluster_markaz_6, cluster_markaz_7, cluster_markaz_8,
+#             cluster_electricity_1, cluster_electricity_2, cluster_electricity_3, cluster_electricity_4,
+#             cluster_commissioning,
+
+#             -- Standalone Progress
+#             civil_work_1, civil_work_2, civil_work_3, civil_work_4, civil_work_5, civil_work_6, civil_work_7, civil_work_8,
+#             electricity_1, electricity_2, electricity_3, electricity_4,
+#             fp_1, fp_2,
+#             solar_1, solar_2, solar_3,
+#             commissioned,
+
+#             -- Plant type & attachments
+#             plant_type, attachments
+
+#         FROM project_summary_table
+#         WHERE id > %s
+#         ORDER BY id ASC
+#     """, (last_id,))
+
+#     data = cur.fetchall()
+
+#     # ---------------- Attachments JSON decode ----------------
+#     for row in data:
+#         if row.get("attachments"):
+#             try:
+#                 row["attachments"] = json.loads(row["attachments"])
+#             except:
+#                 row["attachments"] = []
+#         else:
+#             row["attachments"] = []
+
+#     cur.close()
+#     conn.close()
+
+#     return jsonify(data)
+
+import json
+from flask import jsonify, request
+
 @app.route("/db/full_master_incremental")
 def full_master_incremental():
-    last_id = request.args.get("last_id", 0, type=int)
+    try:
+        last_id = request.args.get("last_id", 0, type=int)
 
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
 
-    cur.execute("""
-        SELECT 
-            id, zone, division, district, tehsil, category, name AS project_name,
-            
-            -- Cluster Progress
-            cluster_civil_1, cluster_civil_2, cluster_civil_3, cluster_civil_4, cluster_civil_5,
-            cluster_civil_6, cluster_civil_7, cluster_civil_8, cluster_civil_9,
-            cluster_ohr_1, cluster_ohr_2, cluster_ohr_3, cluster_ohr_4, cluster_ohr_5,
-            cluster_pipeline_1, cluster_pipeline_2, cluster_pipeline_3,
-            cluster_markaz_1, cluster_markaz_2, cluster_markaz_3, cluster_markaz_4,
-            cluster_markaz_5, cluster_markaz_6, cluster_markaz_7, cluster_markaz_8,
-            cluster_electricity_1, cluster_electricity_2, cluster_electricity_3, cluster_electricity_4,
-            cluster_commissioning,
+        cur.execute("""
+            SELECT 
+                id, zone, division, district, tehsil, category, name AS project_name,
+                cluster_civil_1, cluster_civil_2, cluster_civil_3, cluster_civil_4, cluster_civil_5,
+                cluster_civil_6, cluster_civil_7, cluster_civil_8, cluster_civil_9,
+                cluster_ohr_1, cluster_ohr_2, cluster_ohr_3, cluster_ohr_4, cluster_ohr_5,
+                cluster_pipeline_1, cluster_pipeline_2, cluster_pipeline_3,
+                cluster_markaz_1, cluster_markaz_2, cluster_markaz_3, cluster_markaz_4,
+                cluster_markaz_5, cluster_markaz_6, cluster_markaz_7, cluster_markaz_8,
+                cluster_electricity_1, cluster_electricity_2, cluster_electricity_3, cluster_electricity_4,
+                cluster_commissioning,
+                civil_work_1, civil_work_2, civil_work_3, civil_work_4,
+                civil_work_5, civil_work_6, civil_work_7, civil_work_8,
+                electricity_1, electricity_2, electricity_3, electricity_4,
+                fp_1, fp_2,
+                solar_1, solar_2, solar_3,
+                commissioned,
+                plant_type, attachments
+            FROM project_summary_table
+            WHERE id > %s
+            ORDER BY id ASC
+        """, (last_id,))
 
-            -- Standalone Progress
-            civil_work_1, civil_work_2, civil_work_3, civil_work_4, civil_work_5, civil_work_6, civil_work_7, civil_work_8,
-            electricity_1, electricity_2, electricity_3, electricity_4,
-            fp_1, fp_2,
-            solar_1, solar_2, solar_3,
-            commissioned,
+        data = cur.fetchall() or []
 
-            -- Plant type & attachments
-            plant_type, attachments
+        # ---------------- Attachments JSON decode (ULTRA SAFE) ----------------
+        for row in data:
+            raw = row.get("attachments")
 
-        FROM project_summary_table
-        WHERE id > %s
-        ORDER BY id ASC
-    """, (last_id,))
-
-    data = cur.fetchall()
-
-    # ---------------- Attachments JSON decode ----------------
-    for row in data:
-        if row.get("attachments"):
-            try:
-                row["attachments"] = json.loads(row["attachments"])
-            except:
+            if not raw:
                 row["attachments"] = []
-        else:
-            row["attachments"] = []
+            elif isinstance(raw, (list, dict)):
+                row["attachments"] = raw
+            else:
+                try:
+                    row["attachments"] = json.loads(raw)
+                except Exception as e:
+                    print("❌ BAD ATTACHMENTS | ID:", row.get("id"), "| VALUE:", raw)
+                    row["attachments"] = []
 
-    cur.close()
-    conn.close()
+        cur.close()
+        conn.close()
 
-    return jsonify(data)
+        return jsonify(data)
 
+    except Exception as e:
+        print("🔥 full_master_incremental ERROR:", e)
+        return jsonify({"error": str(e)}), 500
 
 
 

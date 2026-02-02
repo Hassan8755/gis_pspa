@@ -56,11 +56,24 @@
           </select>
         </div>
         <div class="col-12 mb-3">
-  <button type="button" id="downloadMasterBtn" class="btn btn-primary">
-    ⬇️ Download Master Data
-  </button>
-</div>
+          <button type="button" id="downloadMasterBtn" class="btn btn-primary">
+            ⬇️ Download Master Data
+          </button>
+          <button id="clearLocalDataBtn" class="btn btn-danger mb-3">
+  🗑️ Clear All Offline Data
+</button>
+        </div>
+        
       </div>
+      <script>
+document.getElementById("clearLocalDataBtn").addEventListener("click", ()=>{
+    if(confirm("⚠️ Are you sure you want to delete all offline data?")) {
+        localStorage.clear();
+        alert("✅ All offline data deleted!");
+        location.reload(); // optional: reload page
+    }
+});
+</script>
 
       
 
@@ -233,9 +246,10 @@ document.getElementById("downloadMasterBtn")
         loadZonesOffline();
 
     } catch(err){
-        console.error("❌ Sync failed:", err);
-        alert("❌ Sync failed. Check internet or server.");
-    }
+    console.error("FULL ERROR 👉", err);
+    alert(err.message || "Server error");
+}
+
 });
 </script>
 
@@ -444,7 +458,10 @@ document.getElementById("downloadMasterBtn")
             plantTypeSelect.value = project.plant_type;
         }
 
+       //---- const attachments = project.attachments_list || [];----
+
         const attachments = project.attachments || [];
+
 
         if(project.category.toLowerCase() === "cluster") {
             // -------- Cluster Form --------
@@ -505,7 +522,7 @@ document.getElementById("downloadMasterBtn")
             const civilNames = ["1. Site handed over","2. Tubewell Boring","3. Excavation","4. Brick work","5. Roof Concreting/Prefab","6. Plastering & Flooring","7. Fixtures/Prefab","8. Finishing/Injection"];
             const civilPerc = [10,15,5,20,20,10,10,10];
             const elecNames = ["1. Internal Electrification","2. Transformer","3. DN Applied","4. Provision of Meters"];
-            const elecPerc = [25,25,25,25];
+            const elecPerc = [25,25,25];
             const fpPercent = [10,20], solarPercent = 5, commPercent = 5;
 
             // -------- Standalone Form (full calculation) --------
