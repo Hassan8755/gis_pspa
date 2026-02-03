@@ -109,12 +109,12 @@ document.getElementById("clearLocalDataBtn").addEventListener("click", ()=>{
            </div>
            <div class="col-md-4">
              <label class="form-label fw-semibold">Latitude</label>
-             <input type="text" id="latitude" name="latitude" class="form-control">
+             <input type="text" id="latitude" name="latitude" class="form-control" readonly>
            </div>
          
            <div class="col-md-4">
              <label class="form-label fw-semibold">Longitude</label>
-             <input type="text" id="longitude" name="longitude" class="form-control">
+             <input type="text" id="longitude" name="longitude" class="form-control" readonly>
            </div>
          
            
@@ -803,15 +803,62 @@ document.getElementById("saveDraftBtn").addEventListener("click", async () => {
   obj.images = [];
   if(imagesInput && imagesInput.files.length>0){
       for(let f of imagesInput.files){
-          // Convert to Base64 for offline saving
           obj.images.push(await fileToBase64(f));
       }
   }
 
+  // ------------------- Save Draft -------------------
   localStorage.setItem("draft_project_" + obj.project_id, JSON.stringify(obj));
   alert("✅ Draft saved locally. Offline bhi safe hai.");
-});
 
+  // ------------------- CLEAR FORM AFTER SAVE -------------------
+  form.reset(); // Reset all standard form fields
+
+  // Reset project container
+  const projectFormContainer = document.getElementById("projectFormContainer");
+  if(projectFormContainer) projectFormContainer.innerHTML = `<p class="text-muted">Select a project to edit its details...</p>`;
+
+  // Reset latitude/longitude fields
+  const latitudeInput = document.getElementById("latitude");
+  const longitudeInput = document.getElementById("longitude");
+  if(latitudeInput) {
+      latitudeInput.value = "";
+      latitudeInput.readOnly = false;
+      latitudeInput.style.backgroundColor = "";
+      latitudeInput.style.cursor = "";
+  }
+  if(longitudeInput) {
+      longitudeInput.value = "";
+      longitudeInput.readOnly = false;
+      longitudeInput.style.backgroundColor = "";
+      longitudeInput.style.cursor = "";
+  }
+
+  // Reset selected images & preview
+  if(imagesInput) imagesInput.value = "";
+  const previewList = document.getElementById('attachmentsPreview');
+  if(previewList) previewList.innerHTML = "";
+  const existingImagesContainer = document.getElementById('existingImages');
+  if(existingImagesContainer) existingImagesContainer.innerHTML = "";
+
+  // Reset project select dropdown
+  const projectSelect = document.getElementById("projectSelect");
+  if(projectSelect) projectSelect.value = "";
+
+  // Optional: reset other dependent dropdowns
+  const zoneSelect = document.getElementById("zoneSelect");
+  const divisionSelect = document.getElementById("divisionSelect");
+  const districtSelect = document.getElementById("districtSelect");
+  const tehsilSelect = document.getElementById("tehsilSelect");
+  const categorySelect = document.getElementById("categorySelect");
+  if(zoneSelect) zoneSelect.value = "";
+  if(divisionSelect) divisionSelect.value = "";
+  if(districtSelect) districtSelect.value = "";
+  if(tehsilSelect) tehsilSelect.value = "";
+  if(categorySelect) categorySelect.value = "";
+
+});
+  
 // Convert file to Base64
 function fileToBase64(file){
   return new Promise((resolve, reject)=>{
