@@ -3616,47 +3616,53 @@ def handle_file_too_large(e):
 
 @app.route("/send_draft/<int:project_id>", methods=["POST"])
 def send_draft(project_id):
-    data = request.form.to_dict()          # ✅ JSON nahi
-    files = request.files.getlist("images")# ✅ images yahan milengi
+
+    data = request.form.to_dict()
+    files = request.files.getlist("images")
     saved_images = []
-   
+
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
 
     # ---------------- Load Project ----------------
     cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
     project = cur.fetchone()
-    if not project:    
+    if not project:
         return {"success": False, "message": "Project not found"}, 404
-    
-    # ---------------- Determine Division ----------------
+
+    # ---------------- Division ----------------
     division_name = data.get("division") or project.get("division") or "general"
     safe_division = division_name.replace(" ", "_").lower()
-    
-    # =================== SAVE IMAGES ===================
-    if files:  
-        
+
+    # ================= SAVE IMAGES =================
+    if files:
         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", safe_division)
-     
         os.makedirs(upload_folder, exist_ok=True)
-        
+
         for i, file in enumerate(files, start=1):
             if file and file.filename:
                 ext = file.filename.rsplit(".", 1)[-1].lower()
-                filename = f"{project_id}_{i}.{ext}"  # sirf filename
+                filename = f"{project_id}_{i}.{ext}"
                 file.save(os.path.join(upload_folder, filename))
                 saved_images.append(filename)
 
+    # ================= STANDALONE CORRECT PERCENTAGES =================
 
-    
+    # Civil = 55%
+    civilPerc = [5.5, 8.25, 2.75, 11, 11, 5.5, 5.5, 5.5]
 
-    # ---------------- Percentages ----------------
-    civilPerc = [10,15,5,20,20,10,10,10]
-    elecPerc  = [25,50,25]
-    fpPercent = 30
-    solarPercent = 5
+    # Electricity = 5% (4 items)
+    elecPerc = [1.25, 1.25, 1.25, 1.25]
+
+    # FP = 30%
+    fpPerc = [10, 20]
+
+    # Solar = 5%
+    solarPerc = [1, 2, 2]
+
     commPercent = 5
 
+    # ================= CLUSTER (UNCHANGED) =================
     CLUSTER_FIELDS = {
         "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5,
         "cluster_civil_4": 3, "cluster_civil_5": 3, "cluster_civil_6": 5,
@@ -3672,116 +3678,108 @@ def send_draft(project_id):
         "cluster_commissioning": 5
     }
 
- 
-
     try:
-        # ---------------- Load Project ----------------
-        
-        if not project:
-            return {"success": False, "message": "Project not found"}, 404
-
-        # ---------------- Detect Category ----------------
         category = (data.get("category") or project.get("category") or "").strip().lower()
         update_data = {}
 
-        # ====================== Pre-fill ALL fields ======================
+        # ================= PREFILL =================
         if category == "cluster":
             for k in CLUSTER_FIELDS:
                 update_data[k] = 0.0
         else:
-            for i in range(1,9):
+            for i in range(1, 9):
                 update_data[f"civil_work_{i}"] = 0.0
-            for i in range(1,4):
+            for i in range(1, 5):
                 update_data[f"electricity_{i}"] = 0.0
+
             update_data["fp_1"] = 0.0
             update_data["fp_2"] = 0.0
             update_data["fp_installed"] = 0.0
+
             update_data["solar_1"] = 0.0
             update_data["solar_2"] = 0.0
             update_data["solar_3"] = 0.0
             update_data["solar"] = 0.0
             update_data["solar_availability"] = 0
+
             update_data["commissioned"] = 0.0
 
-        # ====================== Fill data from draft ======================
+        # ================= FILL DATA =================
         for k, v in data.items():
             if k in ["images", "saved_at", "project_id"]:
                 continue
 
-            # ---------- Standalone ----------
+            # -------- STANDALONE --------
             if category != "cluster":
+
                 if k.startswith("civil_work_"):
                     idx = int(k.split("_")[-1]) - 1
                     update_data[k] = civilPerc[idx] if v in ["on","1","true"] else 0.0
+
                 elif k.startswith("electricity_"):
                     idx = int(k.split("_")[-1]) - 1
                     update_data[k] = elecPerc[idx] if v in ["on","1","true"] else 0.0
+
                 elif k == "fp_1":
-                    update_data["fp_1"] = 10 if v in ["on","1","true"] else 0.0
+                    update_data[k] = fpPerc[0] if v in ["on","1","true"] else 0.0
+
                 elif k == "fp_2":
-                    update_data["fp_2"] = 10 if v in ["on","1","true"] else 0.0
-                elif k == "solar_1":
-                    update_data["solar_1"] = 1 if v in ["on","1","true"] else 0.0
-                elif k == "solar_2":
-                    update_data["solar_2"] = 2 if v in ["on","1","true"] else 0.0
-                elif k == "solar_3":
-                    update_data["solar_3"] = 2 if v in ["on","1","true"] else 0.0
+                    update_data[k] = fpPerc[1] if v in ["on","1","true"] else 0.0
+
+                elif k.startswith("solar_"):
+                    idx = int(k.split("_")[-1]) - 1
+                    update_data[k] = solarPerc[idx] if v in ["on","1","true"] else 0.0
+
                 elif k == "commissioned":
                     update_data[k] = commPercent if v in ["on","1","true"] else 0.0
+
                 else:
                     update_data[k] = v
 
-            # ---------- Cluster ----------
+            # -------- CLUSTER --------
             else:
                 if k in CLUSTER_FIELDS:
                     update_data[k] = CLUSTER_FIELDS[k] if v in ["on","1","true"] else 0.0
-                elif k in ["solar", "solar_done"]:
-                    continue
                 else:
                     update_data[k] = v
 
-        # ====================== CALCULATE TOTALS ======================
+        # ================= TOTALS =================
         if category != "cluster":
-            # FP Total
-            update_data["fp_installed"] = update_data.get("fp_1", 0) + update_data.get("fp_2", 0)
-            # Solar Total
-            update_data["solar"] = update_data.get("solar_1", 0) + update_data.get("solar_2", 0) + update_data.get("solar_3", 0)
-            # Solar Availability
+            update_data["fp_installed"] = update_data["fp_1"] + update_data["fp_2"]
+            update_data["solar"] = update_data["solar_1"] + update_data["solar_2"] + update_data["solar_3"]
             update_data["solar_availability"] = 1 if update_data["solar"] > 0 else 0
 
-        # ====================== Meta & Status ======================
+        # ================= META =================
         update_data["category"] = category
-        # ✅ new
-        # Generate browser path
+
         if saved_images:
-            update_data["attachments"] = json.dumps(saved_images)  # sirf filenames
+            update_data["attachments"] = json.dumps(saved_images)
         else:
             update_data["attachments"] = project.get("attachments") or "[]"
-
 
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         update_data["updated_at"] = now
         update_data["validated_at"] = None
         update_data["status"] = "Pending"
 
-        # ====================== SQL UPDATE ======================
-        # ---------------- Insert into Pending ----------------
+        # ================= DB =================
         pending_data = {
             "project_id": project_id,
             "change_data": json.dumps(update_data),
             "status": "Pending",
             "created_at": now
         }
-        columns = ", ".join(pending_data.keys())
-        placeholders = ", ".join(["%s"] * len(pending_data))
-        values = list(pending_data.values())
-        cur.execute(f"INSERT INTO project_edits_pending ({columns}) VALUES ({placeholders})", values)
+
+        cols = ", ".join(pending_data.keys())
+        vals = ", ".join(["%s"] * len(pending_data))
+        cur.execute(f"INSERT INTO project_edits_pending ({cols}) VALUES ({vals})", list(pending_data.values()))
         conn.commit()
 
-        # ---------------- Update Main Table ----------------
-        update_columns = ", ".join([f"{k}=%s" for k in update_data.keys()])
-        update_values = list(update_data.values()) + [project_id]
-        cur.execute(f"UPDATE project_summary_table SET {update_columns} WHERE id=%s", update_values)
+        update_cols = ", ".join([f"{k}=%s" for k in update_data])
+        cur.execute(
+            f"UPDATE project_summary_table SET {update_cols} WHERE id=%s",
+            list(update_data.values()) + [project_id]
+        )
         conn.commit()
 
         return {"success": True}
@@ -3793,6 +3791,7 @@ def send_draft(project_id):
     finally:
         cur.close()
         conn.close()
+
 
 
 
