@@ -231,7 +231,7 @@
           <th>Progress (%)</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="projectsTableBody">
         {% for p in project_list %}
         <tr data-status="{{ p.status }}">
           <td>{{ p.id }}</td>
@@ -257,19 +257,7 @@
 </div>
 
 <script>
-document.querySelectorAll(".project-card").forEach(card => {
-  card.addEventListener("click", () => {
-    const status = card.dataset.status;
-    const table = document.getElementById("projectsTable");
 
-    table.classList.remove("d-none");
-
-    document.querySelectorAll("#projectsTable tbody tr").forEach(row => {
-      row.style.display =
-        row.dataset.status === status ? "" : "none";
-    });
-  });
-});
 </script>
 
 <script>

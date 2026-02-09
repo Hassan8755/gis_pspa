@@ -400,15 +400,11 @@ function initMap() {
 /* =========================================================
    MARKERS HANDLING
 ========================================================= */
-function showMarkers(status = "all") {
+function showMarkers(projectsToShow = projects) {
   initMap();
   markersLayer.clearLayers();
 
-  const filtered = projects.filter(p => {
-    if (!p.latitude || !p.longitude) return false;
-    if (status === "all") return true;
-    return p.status && p.status.toLowerCase() === status.toLowerCase();
-  });
+  const filtered = projectsToShow.filter(p => p.latitude && p.longitude);
 
   filtered.forEach(p => {
     let color = "blue";
@@ -439,6 +435,7 @@ function showMarkers(status = "all") {
   }
 }
 
+
 /* =========================================================
    TABLE RENDERING
 ========================================================= */
@@ -465,6 +462,8 @@ function renderTable() {
     <td>${p.latitude || ""}</td>
     <td>${p.plant_type || ""}</td>
     <td>${p.status || ""}</td>
+    <td>${p.progress_percent || 0}%</td>
+
   </tr>
 `;
 
@@ -619,40 +618,70 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Filter projects based on status
       filteredProjects = (status === "all")
-        ? projects
-        : projects.filter(p => p.status === status);
+  ? projects
+  : projects.filter(p => p.status === status);
 
       // Show table & pagination only on click
       document.getElementById("projectsTable").classList.remove("d-none");
       document.getElementById("paginationControls").classList.remove("d-none");
 
       renderTable();
-      showMarkers(status);
+      showMarkers(filteredProjects); // <- pass filteredProjects
       document.getElementById("map")?.scrollIntoView({ behavior: "smooth" });
     });
   });
 
+  // 🔹 Add this block HERE
+  function populateFilters() {
+    const zoneSelect = document.getElementById("zoneFilter");
+    const districtSelect = document.getElementById("districtFilter");
+    const plantSelect = document.getElementById("plantFilter");
+
+    const zones = [...new Set(projects.map(p => p.zone).filter(z => z))];
+    const districts = [...new Set(projects.map(p => p.district).filter(d => d))];
+    const plants = [...new Set(projects.map(p => p.plant_type).filter(pt => pt))];
+
+    function fillSelect(select, values) {
+      select.innerHTML = '<option value="all">All</option>';
+      values.forEach(v => {
+        const option = document.createElement("option");
+        option.value = v.toLowerCase();
+        option.textContent = v;
+        select.appendChild(option);
+      });
+    }
+
+    fillSelect(zoneSelect, zones);
+    fillSelect(districtSelect, districts);
+    fillSelect(plantSelect, plants);
+  }
+
+  populateFilters(); // ✅ This must be called before attaching change listeners
+
+
   // Filters
- ["zoneFilter", "plantFilter", "districtFilter"].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", () => {
-        const zone = document.getElementById("zoneFilter").value.toLowerCase() || "all";
-        const plant = document.getElementById("plantFilter").value.toLowerCase() || "all";
-        const district = document.getElementById("districtFilter").value.toLowerCase() || "all";
+ // Filters
+// Filters
+["zoneFilter", "plantFilter", "districtFilter"].forEach(id => {
+  document.getElementById(id)?.addEventListener("change", () => {
+    const zone = document.getElementById("zoneFilter").value.toLowerCase() || "all";
+    const plant = document.getElementById("plantFilter").value.toLowerCase() || "all";
+    const district = document.getElementById("districtFilter").value.toLowerCase() || "all";
 
-        // Filter projects based on dropdown + currentStatus
-        filteredProjects = projects.filter(p => {
-            const matchStatus = currentStatus === "all" || (p.status && p.status.toLowerCase() === currentStatus.toLowerCase());
-            const matchZone = zone === "all" || (p.zone && p.zone.toLowerCase() === zone);
-            const matchPlant = plant === "all" || (p.plant_type && p.plant_type.toLowerCase() === plant);
-            const matchDistrict = district === "all" || (p.district && p.district.toLowerCase() === district);
+    filteredProjects = projects.filter(p => {
+      // match currentStatus first
+      const matchStatus = currentStatus === "all" || (p.status || "").toLowerCase() === currentStatus.toLowerCase();
+      const matchZone = zone === "all" || (p.zone || "").toLowerCase() === zone;
+      const matchPlant = plant === "all" || (p.plant_type || "").toLowerCase() === plant;
+      const matchDistrict = district === "all" || (p.district || "").toLowerCase() === district;
 
-            return matchStatus && matchZone && matchPlant && matchDistrict;
-        });
-
-        currentPage = 1;          // reset to first page
-        renderTable();            // update table
-        showMarkers(currentStatus); // update map markers
+      return matchStatus && matchZone && matchPlant && matchDistrict;
     });
+
+    currentPage = 1;
+    renderTable();
+    showMarkers(filteredProjects);
+  });
 });
 
 

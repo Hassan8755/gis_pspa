@@ -156,11 +156,27 @@
           {% for img in project.attachments_list %}
             <div class="col-6 text-center">
               <img src="{{ url_for('static', filename=img) }}" 
-                   class="img-thumbnail rounded shadow-sm"
-                   style="width: 100%; max-height: 130px; object-fit: cover;">
+                   class="img-thumbnail rounded shadow-sm attachment-img"
+                   style="width: 100%; max-height: 130px; object-fit: cover; cursor: pointer;"
+                   data-bs-toggle="modal" data-bs-target="#imageModal"
+                   data-img="{{ url_for('static', filename=img) }}">
             </div>
           {% endfor %}
         </div>
+        <!-- Image Zoom Modal -->
+        <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content bg-transparent border-0">
+              <div class="modal-header border-0 p-2">
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body p-0 text-center">
+                <img id="modalImage" src="" class="img-fluid" style="max-height: 90vh;">
+              </div>
+            </div>
+          </div>
+        </div>
+
         {% else %}
         <p class="text-muted small">No images uploaded yet.</p>
         {% endif %}
@@ -457,4 +473,41 @@ function confirmDownload(format, id) {
 
 
 </div>
+
+<!--start of attachment model code --> 
+<script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom/dist/panzoom.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const modalImage = document.getElementById('modalImage');
+  let panzoomInstance;
+
+  // Open modal on image click
+  document.querySelectorAll('.attachment-img').forEach(img => {
+    img.addEventListener('click', function() {
+      modalImage.src = this.dataset.img;
+
+      // Destroy previous panzoom instance if exists
+      if(panzoomInstance) panzoomInstance.destroy();
+
+      // Init panzoom for zoom + drag
+      panzoomInstance = Panzoom(modalImage, {
+        maxScale: 5,
+        contain: 'outside'
+      });
+
+      // Make image draggable inside modal
+      modalImage.parentElement.addEventListener('wheel', panzoomInstance.zoomWithWheel);
+    });
+  });
+
+  // Reset image on modal close
+  const imageModalEl = document.getElementById('imageModal');
+  imageModalEl.addEventListener('hidden.bs.modal', function() {
+    modalImage.src = '';
+    if(panzoomInstance) panzoomInstance.destroy();
+  });
+});
+</script>
+<!--end of attachment model code --> 
+
 {% endblock %}
