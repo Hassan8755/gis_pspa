@@ -574,7 +574,7 @@ window.loadZonesOffline = async function (){
                 <ul id="attachmentsPreview" class="list-group mb-3"></ul>
                 <div class="row" id="existingImages">
                     ${attachments.map(img=>`<div class="col-md-3 text-center mb-3 existing-image">
-                        <img src="/static/uploads/divisions/${project.division}/${img}" class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;">
+                        <img src="/static/uploads/divisions/${project.division.toLowerCase()}/${img}" class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;">
                     </div>`).join("")}
                 </div>
                 <h6 class="fw-bold text-end">Total Cluster Progress: <span id="clusterTotal">0%</span></h6>
@@ -628,7 +628,7 @@ window.loadZonesOffline = async function (){
                 <ul id="attachmentsPreview" class="list-group mb-3"></ul>
                 <div class="row" id="existingImages">
                     ${attachments.map(img=>`<div class="col-md-3 text-center mb-3 existing-image">
-                        <img src="/static/uploads/divisions/${project.division}/${img}" class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;">
+                        <img src="/static/uploads/divisions/${project.division.toLowerCase()}/${img}" class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;">
                     </div>`).join("")}
                 </div>
             

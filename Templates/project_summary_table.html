@@ -236,7 +236,10 @@
             <td>
               {% if project.attachments_list and project.attachments_list|length > 0 %}
                 {% for file in project.attachments_list %}
-                  <a href="{{ url_for('static', filename='uploads/divisions/' ~ project.division ~ '/' ~ file) }}" target="_blank">
+                  <a 
+                    href="{{ url_for('static', filename='uploads/divisions/' ~ (project.division | lower) ~ '/' ~ file) }}" 
+                    target="_blank"
+                  >
                     {{ file }}
                   </a><br>
                 {% endfor %}
