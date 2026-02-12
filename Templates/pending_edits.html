@@ -35,6 +35,9 @@
                 <th>#</th>
                 <th>Project ID</th>
                 <th>Editor</th>
+                <th>District</th>
+                <th>Tehsil</th>
+                <th>Site Name</th>
                 <th>Submitted On</th>
                 <th>Actions</th>
               </tr>
@@ -45,6 +48,9 @@
                 <td>{{ loop.index }}</td>
                 <td>{{ e.project_id or 'N/A' }}</td>
                 <td>{{ e.editor_name }}</td>
+                <td>{{ e.change_data.district or 'N/A' }}</td>
+                <td>{{ e.change_data.tehsil or 'N/A' }}</td>
+                <td>{{ e.change_data.name or 'N/A' }}</td>
                 <td>{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') if e.created_at else '-' }}</td>
                 <td class="text-center">
                   <!-- 🟢 View JSON Details (Modal Trigger) -->
@@ -83,6 +89,7 @@
                             <li><b>Division:</b> {{ e.change_data.division }}</li>
                             <li><b>District:</b> {{ e.change_data.district }}</li>
                             <li><b>Tehsil:</b> {{ e.change_data.tehsil }}</li>
+                            <li><b>Site Name:</b> {{ e.change_data.name }}</li>
                             <li><b>Plant Type:</b> {{ e.change_data.plant_type }}</li>
                             <li><b>Latitude:</b> {{ e.change_data.latitude }}</li>
                             <li><b>Longitude:</b> {{ e.change_data.longitude }}</li>

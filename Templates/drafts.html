@@ -7,8 +7,11 @@
 </div>
 
 <script>
-// =========================== CONFIG ===========================
-const CLUSTER_FIELDS = [
+// ======================= CONFIG =========================
+const VALID_DB_FIELDS = [
+  "project_id","plant_type","latitude","longitude",
+  "district_name","tehsil_name","project_name",
+  // Cluster
   "cluster_civil_1","cluster_civil_2","cluster_civil_3","cluster_civil_4",
   "cluster_civil_5","cluster_civil_6","cluster_civil_7","cluster_civil_8","cluster_civil_9",
   "cluster_ohr_1","cluster_ohr_2","cluster_ohr_3","cluster_ohr_4","cluster_ohr_5",
@@ -16,25 +19,13 @@ const CLUSTER_FIELDS = [
   "cluster_markaz_1","cluster_markaz_2","cluster_markaz_3","cluster_markaz_4",
   "cluster_markaz_5","cluster_markaz_6","cluster_markaz_7","cluster_markaz_8",
   "cluster_electricity_1","cluster_electricity_2","cluster_electricity_3",
-  "cluster_commissioning"
-];
-
-const STANDALONE_CIVIL = [
+  "cluster_commissioning",
+  // Standalone
   "civil_work_1","civil_work_2","civil_work_3","civil_work_4",
-  "civil_work_5","civil_work_6","civil_work_7","civil_work_8"
-];
-
-const STANDALONE_ELECTRICITY = [
-  "electricity_1","electricity_2","electricity_3"
-];
-
-const STANDALONE_FP = [
-  "fp_1","fp_2"
-];
-const STANDALONE_SOLAR = [
-  "solar_1","solar_2","solar_3"
-];
-const STANDALONE_OTHER = [
+  "civil_work_5","civil_work_6","civil_work_7","civil_work_8",
+  "electricity_1","electricity_2","electricity_3",
+  "fp_1","fp_2",
+  "solar_1","solar_2","solar_3",
   "commissioned"
 ];
 
@@ -50,68 +41,74 @@ for (let key in localStorage) {
   const li = document.createElement("li");
   li.className = "list-group-item mb-2";
 
-let imagesHtml = "";
-if (Array.isArray(data.attachments)) {
-  imagesHtml = data.attachments
-    .map(filename => {
-      const fullPath = `/static/uploads/divisions/${division}/${filename}`; // division dynamically set kare
-      return `<img src="${fullPath}" style="height:60px;">`;
-    })
-    .join(" ");
-}
-
+  let imagesHtml = "";
+  if (Array.isArray(data.images)) {
+    imagesHtml = data.images.map((img,i) => {
+      return `<img src="${img}" style="height:60px; margin-right:5px;">`;
+    }).join(" ");
+  }
 
   li.innerHTML = `
-    <div>
-      <b>Project ID:</b> ${data.project_id}
-      <small class="text-muted">(${data.saved_at || ""})</small>
-      <div class="mt-2">${imagesHtml}</div>
-    </div>
-    <div class="mt-2">
-      <button class="btn btn-primary btn-sm sendDraftBtn" data-key="${key}">
-        🚀 Send to Server
-      </button>
-
-    </div>
+  <div>
+    <b>Project ID:</b> ${data.project_id} <br>
+    <b>District:</b> ${data.district_name || "N/A"} <br>
+    <b>Tehsil:</b> ${data.tehsil_name || "N/A"} <br>
+    <b>Site Name:</b> ${data.project_name || "N/A"} <br>
+    
+    <small class="text-muted">(${data.saved_at || ""})</small>
+    <div class="mt-2">${imagesHtml}</div>
+  </div>
+  <div class="mt-2">
+    <button class="btn btn-primary btn-sm sendDraftBtn" data-key="${key}">
+      🚀 Send to Server
+    </button>
+  </div>
   `;
 
   list.appendChild(li);
 }
 
 // ======================= SEND DRAFT =============================
-
-
-  // ================= SEND TO SERVER =================
- async function sendDraft(key) { 
+async function sendDraft(key) {
   const data = JSON.parse(localStorage.getItem(key));
   if (!data) return alert("Draft not found");
 
   const formData = new FormData();
 
-  // ---------------- Append normal fields ----------------
-  for (const k in data) {
-    if (k !== "images") formData.append(k, data[k]);
-  }
+  // ---------------- Append only DB-valid fields ----------------
+  // ---------------- Append only DB-valid fields with correct DB keys ----------------
+for (const k of VALID_DB_FIELDS) {
+    let value = data[k];
 
-  // ---------------- Append images with renamed filenames ----------------
- if (Array.isArray(data.images)) {
-  await Promise.all(data.images.map(async (img, i) => {
-    let blob;
-    if (img.startsWith("data:")) {
-      const res = await fetch(img);
-      blob = await res.blob();
-    } else if (img.startsWith("/static/")) {
-  const res = await fetch(img);
-  blob = await res.blob();
-}
+    // Map frontend names to backend DB JSON keys
+    if (k === "district_name") value = data.district_name;
+    if (k === "tehsil_name") value = data.tehsil_name;
+    if (k === "project_name") value = data.project_name;
 
-
-    if (blob) {
-      formData.append("images", blob, `pending_${data.project_id}_${i+1}.jpg`);
+    if (value !== undefined) {
+        // Append using DB column names
+        if (k === "district_name") formData.append("district", value);
+        else if (k === "tehsil_name") formData.append("tehsil", value);
+        else if (k === "project_name") formData.append("name", value);
+        else formData.append(k, value);
     }
-  }));
 }
 
+
+  // ---------------- Append images ----------------
+  if (Array.isArray(data.images)) {
+    await Promise.all(data.images.map(async (img, i) => {
+      let blob;
+      if (img.startsWith("data:")) {
+        const res = await fetch(img);
+        blob = await res.blob();
+      } else if (img.startsWith("/static/") || img.startsWith("http")) {
+        const res = await fetch(img);
+        blob = await res.blob();
+      }
+      if (blob) formData.append("images", blob, `pending_${data.project_id}_${i+1}.jpg`);
+    }));
+  }
 
   // ---------------- Send to server ----------------
   try {
@@ -130,9 +127,7 @@ if (Array.isArray(data.attachments)) {
   }
 }
 
-
-
-
+// ======================= BUTTON LISTENERS ======================
 document.querySelectorAll(".sendDraftBtn").forEach(btn => {
   btn.addEventListener("click", async () => {
     const key = btn.dataset.key;
@@ -140,10 +135,5 @@ document.querySelectorAll(".sendDraftBtn").forEach(btn => {
   });
 });
 
-
-
 </script>
-
-
-
 {% endblock %}

@@ -1619,6 +1619,16 @@ def pending_edits():
             else:
                 e['change_data'] = {}
 
+            # Map DB keys to frontend display keys
+            e['change_data']['district_name'] = e['change_data'].get('district', 'N/A')
+            e['change_data']['tehsil_name'] = e['change_data'].get('tehsil', 'N/A')
+            e['change_data']['project_name'] = e['change_data'].get('name', 'N/A')
+            
+
+            # Editor fallback
+            e['editor_name'] = e['editor_name'] or 'Unknown'
+
+
         pending_edits_count = len(edits)
         print(f"✅ Pending edits fetched: {pending_edits_count}")
 
@@ -1738,6 +1748,33 @@ def approve_edit(pending_id):
         
         # Prepare for update
         update_data = {}
+        # ---------------- Map frontend draft fields to DB keys ----------------
+        update_data["district"] = change_data.get("district_name", "") or change_data.get("district", "")
+        update_data["tehsil"] = change_data.get("tehsil_name", "") or change_data.get("tehsil", "")
+        update_data["name"] = change_data.get("project_name", "") or change_data.get("name", "")
+
+        # ---------------- Include all cluster/standalone progress fields ----------------
+        progress_fields = [
+            # Cluster
+            "cluster_civil_1","cluster_civil_2","cluster_civil_3","cluster_civil_4","cluster_civil_5",
+            "cluster_civil_6","cluster_civil_7","cluster_civil_8","cluster_civil_9",
+            "cluster_ohr_1","cluster_ohr_2","cluster_ohr_3","cluster_ohr_4","cluster_ohr_5",
+            "cluster_pipeline_1","cluster_pipeline_2","cluster_pipeline_3",
+            "cluster_markaz_1","cluster_markaz_2","cluster_markaz_3","cluster_markaz_4",
+            "cluster_markaz_5","cluster_markaz_6","cluster_markaz_7","cluster_markaz_8",
+            "cluster_electricity_1","cluster_electricity_2","cluster_electricity_3","cluster_electricity_4",
+            "cluster_commissioning",
+            # Standalone
+            "civil_work_1","civil_work_2","civil_work_3","civil_work_4",
+            "civil_work_5","civil_work_6","civil_work_7","civil_work_8",
+            "electricity_1","electricity_2","electricity_3",
+            "fp_1","fp_2",
+            "solar_1","solar_2","solar_3",
+            "commissioned"
+        ]
+
+
+
         for k, v in merged_data.items():
             if k in valid_columns and k != 'id':
                 update_data[k] = v
@@ -3791,9 +3828,6 @@ def send_draft(project_id):
     finally:
         cur.close()
         conn.close()
-
-
-
 
 
 @app.context_processor

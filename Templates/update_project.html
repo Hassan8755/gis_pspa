@@ -798,6 +798,17 @@ document.getElementById("saveDraftBtn").addEventListener("click", async () => {
   obj.project_id = document.getElementById("projectSelect").value;
   obj.saved_at = new Date().toISOString();
 
+  // 🔹 Save readable info for draft display
+obj.project_name = document.getElementById("projectSelect")
+  .selectedOptions[0]?.text || "";
+
+obj.district_name = document.getElementById("districtSelect")
+  .selectedOptions[0]?.text || "";
+
+obj.tehsil_name = document.getElementById("tehsilSelect")
+  .selectedOptions[0]?.text || "";
+
+
   // ------------------- Images -------------------
   const imagesInput = document.getElementById("imagesInput");
   obj.images = [];
