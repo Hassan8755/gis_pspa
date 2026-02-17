@@ -12,7 +12,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import pandas as pd
 import numpy as np
 import io
-
+from math import ceil
 
 
 from PIL import Image
@@ -408,6 +408,10 @@ def login():
             session["user_role"] = user["role"]
             session.permanent = True
 
+            # ⭐ SPECIAL REDIRECT FOR DM
+            if user["username"].lower() == "dm":
+                return redirect(url_for("admin_dashboard2"))
+
             # ✅ ROLE BASED REDIRECT
             if user["role"] in ["ceo", "cm", "cs", "sec", "ss_internal", "ds_lahore", "director", "user", "fwo"]:
                 return redirect(url_for("admin_dashboard"))
@@ -657,6 +661,620 @@ def admin_dashboard():
         role=user_role,
         username=session.get("username")
     )
+
+@app.route("/admin_dashboard2")
+def admin_dashboard2():
+    global ACTIVE_ADMIN_SESSION
+
+    # ------------------ Login Check ------------------
+    user_role = session.get("user_role")
+    if not user_role:
+        flash("Please login first!", "warning")
+        return redirect(url_for("index"))
+
+    if user_role == "user":
+        return redirect(url_for("update_project"))
+
+    if user_role == "admin":
+        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+            session.clear()
+            flash("Admin session expired or active elsewhere!", "danger")
+            return redirect(url_for("admin_login"))
+
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    try:
+        # ------------------ Helpers ------------------
+        def to_float(v):
+            try:
+                return float(v)
+            except:
+                return 0.0
+
+        def norm(val):
+            return (val or "").strip().lower()
+
+        def get_count_by_status(status):
+            cur.execute(
+                "SELECT COUNT(*) AS total FROM project_summary_table WHERE LOWER(TRIM(status))=%s",
+                (status.lower(),)
+            )
+            return cur.fetchone().get("total", 0)
+
+        # ------------------ Project Counts ------------------
+        # ------------------ Site Counts ------------------
+
+        cur.execute("""SELECT COUNT(*) AS total FROM site WHERE plant_status = 1""")
+        functional_projects = cur.fetchone()["total"]
+        
+        cur.execute("""SELECT COUNT(*) AS total FROM site WHERE plant_status = 0""")
+        dysfunctional_projects = cur.fetchone()["total"]
+        
+        cur.execute("""SELECT COUNT(*) AS total FROM site WHERE plant_status = 2""")
+        partially_functional_projects = cur.fetchone()["total"]
+        
+        cur.execute("""SELECT COUNT(*) AS total FROM site WHERE plant_status = 3""")
+        strandard_asset_projects = cur.fetchone()["total"]
+
+        cur.execute("""SELECT COUNT(DISTINCT i.site_id) AS total FROM inspection i INNER JOIN site s ON s.id = i.site_id WHERE s.status = 1""")
+        inspected_projects = cur.fetchone()["total"]
+        
+        cur.execute("SELECT COUNT(*) AS total FROM site")
+        total_projects = cur.fetchone()["total"]
+
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='MF'")
+        mf = cur.fetchone()["total"]
+
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='RO'")
+        ro = cur.fetchone()["total"]
+
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='UF'")
+        uf = cur.fetchone()["total"]
+
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='Legacy Plant'")
+        legacy_plant = cur.fetchone()["total"]
+
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='PSPA'")
+        pspa = cur.fetchone()["total"]
+
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='Revamped'")
+        revamped = cur.fetchone()["total"]
+        
+        # ------------------ Cancelled List ------------------
+        cur.execute("SELECT * FROM cancelled_projects ORDER BY deleted_at DESC")
+        cancelled_list = cur.fetchall() or []
+
+        # ------------------ Project List ------------------
+        # cur.execute("SELECT * FROM project_summary_table")
+        # project_list = cur.fetchall() or []
+
+        # ------------------ Project List (from site only) ------------------
+        cur.execute("""
+            SELECT
+                s.id, s.name, s.zone_id, s.division_id, s.district_id, s.tehsil_id,
+                s.latitude, s.longitude, s.plant_type, s.plant_status,
+
+                -- latest inspection fields (nullable)
+                i.inspection_at,
+                i.image_1, i.image_2, i.image_3,
+                CASE WHEN i.id IS NULL THEN 0 ELSE 1 END AS is_inspected
+            FROM site s
+            LEFT JOIN (
+                SELECT *
+                FROM (
+                    SELECT
+                    ins.*,
+                    ROW_NUMBER() OVER (PARTITION BY ins.site_id ORDER BY ins.inspection_at DESC) AS rn
+                    FROM inspection ins
+                ) x
+                WHERE x.rn = 1
+            ) i
+            ON i.site_id = s.id
+        """)
+        project_list = cur.fetchall() or []
+        
+        # Map plant_status 1/0 to Functional/Dysfunctional
+        for p in project_list:
+            if p["plant_status"] == 1:
+                p["plant_status_str"] = "Functional"
+            elif p["plant_status"] == 0:
+                p["plant_status_str"] = "Dysfunctional"
+            else:
+                p["plant_status_str"] = "Unknown"
+        
+
+
+        # ------------------ Pending Edits ------------------
+        cur.execute("SELECT COUNT(*) AS cnt FROM project_edits_pending WHERE status='pending'")
+        pending_edits_count = cur.fetchone().get("cnt", 0)
+
+        # ------------------ Commissioned ------------------
+        cur.execute("""
+            SELECT COUNT(*) AS commissioned_total 
+            FROM project_summary_table 
+            WHERE commissioned IS NOT NULL AND commissioned > 0
+        """)
+        commissioned_total = cur.fetchone().get("commissioned_total", 0)
+        total_population = commissioned_total * 5500
+
+        # ------------------ Milestones ------------------
+        milestone_standalone = {
+            "Civil Work": 0.0,
+            "Electricity": 0.0,
+            "FP Installed": 0.0,
+            "Solar": 0.0,
+            "Commissioned": 0.0
+        }
+
+        milestone_cluster = {
+            "Civil Work": 0.0,
+            "OHR": 0.0,
+            "Pipeline": 0.0,
+            "Markaz": 0.0,
+            "Electricity": 0.0,
+            "FP Installed": 0.0,
+            "Solar": 0.0,
+            "Commissioned": 0.0
+        }
+
+        standalone_sites = 0
+        cluster_sites = 0
+
+        # ------------------ Sum Milestones ------------------
+        for p in project_list:
+            category = norm(p.get("category"))
+
+            # -------- STAND ALONE --------
+            if category == "stand alone":
+                standalone_sites += 1
+
+                milestone_standalone["Civil Work"] += sum(
+                    to_float(p.get(f"civil_work_{i}")) for i in range(1, 9)
+                )
+                milestone_standalone["Electricity"] += sum(
+                    to_float(p.get(f"electricity_{i}")) for i in range(1, 4)
+                )
+                milestone_standalone["FP Installed"] += to_float(p.get("fp_installed"))
+                milestone_standalone["Solar"] += to_float(p.get("solar"))
+                milestone_standalone["Commissioned"] += to_float(p.get("commissioned"))
+
+            # -------- CLUSTER --------
+            elif category == "cluster":
+                cluster_sites += 1
+
+                milestone_cluster["Civil Work"] += sum(
+                    to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10)
+                )
+                milestone_cluster["OHR"] += sum(
+                    to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6)
+                )
+                milestone_cluster["Pipeline"] += sum(
+                    to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4)
+                )
+                milestone_cluster["Markaz"] += sum(
+                    to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9)
+                )
+                milestone_cluster["Electricity"] += sum(
+                    to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4)
+                )
+                milestone_cluster["FP Installed"] += to_float(p.get("fp_installed"))
+                milestone_cluster["Solar"] += to_float(p.get("solar_availability"))
+                milestone_cluster["Commissioned"] += to_float(p.get("cluster_commissioning"))
+
+        # ------------------ Average per Site ------------------
+        if standalone_sites > 0:
+            for k in milestone_standalone:
+                milestone_standalone[k] = round(
+                    milestone_standalone[k] / standalone_sites, 2
+                )
+
+        if cluster_sites > 0:
+            for k in milestone_cluster:
+                milestone_cluster[k] = round(
+                    milestone_cluster[k] / cluster_sites, 2
+                )
+        # per site percentage start code
+        # ------------------ Per Project Progress ------------------
+        civil_weights = [10, 15, 5, 20, 20, 10, 10, 10]
+        electric_weights = [25, 50, 25]        
+
+        for p in project_list:
+            category = (p.get("category") or "").strip().lower()
+        
+            if category == "stand alone":
+
+               civil_percent = sum(to_float(p.get(f"civil_work_{i}")) for i in range(1, 9))
+               electric_percent = sum(to_float(p.get(f"electricity_{i}")) for i in range(1, 4))
+           
+               fp_percent = to_float(p.get("fp_installed"))      # assume already %
+               solar_percent = to_float(p.get("solar"))
+               commissioned_percent = to_float(p.get("commissioned"))
+           
+               p["progress_percent"] = round(
+                   civil_percent +
+                   electric_percent +
+                   fp_percent +
+                   solar_percent +
+                   commissioned_percent,
+                   1
+               )        
+            elif category == "cluster":
+                civil_done = sum(to_float(p.get(f"cluster_civil_{i}")) for i in range(1, 10))
+                ohr_done = sum(to_float(p.get(f"cluster_ohr_{i}")) for i in range(1, 6))
+                pipeline_done = sum(to_float(p.get(f"cluster_pipeline_{i}")) for i in range(1, 4))
+                markaz_done = sum(to_float(p.get(f"cluster_markaz_{i}")) for i in range(1, 9))
+                elec_done = sum(to_float(p.get(f"cluster_electricity_{i}")) for i in range(1, 4))
+                fp = to_float(p.get("fp_installed"))
+                solar = to_float(p.get("solar_availability"))
+                commissioned = to_float(p.get("cluster_commissioning"))
+        
+                p["progress_percent"] = round(
+                    civil_done + ohr_done + pipeline_done + markaz_done + elec_done + fp + solar + commissioned, 1
+                )
+        
+            else:
+                p["progress_percent"] = 0
+        # per site percentage end code
+        # ------------------ Overall Progress ------------------
+        cur.execute("""
+            SELECT
+                SUM(
+                    IFNULL(fp_installed,0) + IFNULL(solar,0) + IFNULL(commissioned,0) +
+                    IFNULL(civil_work_1,0)+IFNULL(civil_work_2,0)+IFNULL(civil_work_3,0)+IFNULL(civil_work_4,0)+
+                    IFNULL(civil_work_5,0)+IFNULL(civil_work_6,0)+IFNULL(civil_work_7,0)+IFNULL(civil_work_8,0)+
+                    IFNULL(electricity_1,0)+IFNULL(electricity_2,0)+IFNULL(electricity_3,0)+
+                    IFNULL(cluster_civil_1,0)+IFNULL(cluster_civil_2,0)+IFNULL(cluster_civil_3,0)+IFNULL(cluster_civil_4,0)+
+                    IFNULL(cluster_civil_5,0)+IFNULL(cluster_civil_6,0)+IFNULL(cluster_civil_7,0)+IFNULL(cluster_civil_8,0)+IFNULL(cluster_civil_9,0)+
+                    IFNULL(cluster_ohr_1,0)+IFNULL(cluster_ohr_2,0)+IFNULL(cluster_ohr_3,0)+IFNULL(cluster_ohr_4,0)+IFNULL(cluster_ohr_5,0)+
+                    IFNULL(cluster_pipeline_1,0)+IFNULL(cluster_pipeline_2,0)+IFNULL(cluster_pipeline_3,0)+
+                    IFNULL(cluster_markaz_1,0)+IFNULL(cluster_markaz_2,0)+IFNULL(cluster_markaz_3,0)+IFNULL(cluster_markaz_4,0)+
+                    IFNULL(cluster_markaz_5,0)+IFNULL(cluster_markaz_6,0)+IFNULL(cluster_markaz_7,0)+IFNULL(cluster_markaz_8,0)+
+                    IFNULL(cluster_electricity_1,0)+IFNULL(cluster_electricity_2,0)+IFNULL(cluster_electricity_3,0)+
+                    IFNULL(cluster_commissioning,0)
+                ) AS grand_total,
+                COUNT(*) AS total_sites
+            FROM project_summary_table
+        """)
+        row = cur.fetchone() or {}
+        overall_progress = round(
+            row["grand_total"] / row["total_sites"], 2
+        ) if row.get("total_sites") else 0
+
+    finally:
+        cur.close()
+        conn.close()
+  
+    # ------------------ Render ------------------
+    return render_template(
+    "admin_dashboard2.html",
+    total_projects=total_projects,
+    functional_projects=functional_projects,
+    dysfunctional_projects=dysfunctional_projects,
+    partially_functional_projects=partially_functional_projects,
+    strandard_asset_projects=strandard_asset_projects,
+    inspected_projects=inspected_projects,
+    mf=mf,
+    ro=ro,
+    uf=uf,
+    legacy_plant=legacy_plant,
+    pspa=pspa,
+    revamped=revamped,
+    
+   
+    pending_edits_count=pending_edits_count,
+    project_list=project_list,
+    commissioned_total=commissioned_total,
+    total_population=total_population,
+    overall_progress=overall_progress,
+    milestone_standalone=milestone_standalone,
+    milestone_cluster=milestone_cluster,
+    role=user_role,
+    username=session.get("username")
+)
+
+@app.route("/api/site_counts")
+def api_site_counts():
+    zone_id = request.args.get("zone_id")
+    division_id = request.args.get("division_id")
+    district_id = request.args.get("district_id")
+    tehsil_id = request.args.get("tehsil_id")  # 🔹 new
+
+    filters = []
+    params = []
+
+    if zone_id:
+        filters.append("zone_id=%s")
+        params.append(zone_id)
+    if division_id:
+        filters.append("division_id=%s")
+        params.append(division_id)
+    if district_id:
+        filters.append("district_id=%s")
+        params.append(district_id)
+    if tehsil_id:
+        filters.append("tehsil_id=%s")
+        params.append(tehsil_id)
+
+    where_clause = ""
+    if filters:
+        where_clause = " AND " + " AND ".join(filters)
+
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    try:
+        # Total
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE 1=1 {where_clause}", params)
+        total = cur.fetchone()["total"]
+
+        # Functional
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=1 {where_clause}", params)
+        functional = cur.fetchone()["total"]
+
+        # Dysfunctional
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=0 {where_clause}", params)
+        dysfunctional = cur.fetchone()["total"]
+
+        # Partially Functional
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=2 {where_clause}", params)
+        partially_functional = cur.fetchone()["total"]
+
+        # Strandard Asset
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=3 {where_clause}", params)
+        strandard_asset = cur.fetchone()["total"]
+
+        # Inspected
+        cur.execute(f"SELECT COUNT(DISTINCT i.site_id) AS total FROM inspection i INNER JOIN site s ON s.id = i.site_id WHERE s.status = 1 {where_clause}", params)
+        inspected = cur.fetchone()["total"]
+
+        # MF
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_type='MF' {where_clause}", params)
+        mf = cur.fetchone()["total"]
+
+        # RO
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_type='RO' {where_clause}", params)
+        ro = cur.fetchone()["total"]
+
+        # UF
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_type='UF' {where_clause}", params)
+        uf = cur.fetchone()["total"]
+
+        # Legacy Plant
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category='Legacy Plant' {where_clause}", params)
+        legacy_plant = cur.fetchone()["total"]
+
+        # PSPA
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category='PSPA' {where_clause}", params)
+        pspa = cur.fetchone()["total"]
+
+        # Revamped
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category='Revamped' {where_clause}", params)
+        revamped = cur.fetchone()["total"]
+
+        return jsonify({
+            "total": total,
+            "functional": functional,
+            "dysfunctional": dysfunctional,
+            "partially_functional": partially_functional,
+            "strandard_asset": strandard_asset,
+            "inspected": inspected,
+            "mf": mf,
+            "ro": ro,
+            "uf": uf,
+            "legacy_plant": legacy_plant,
+            "pspa": pspa,
+            "revamped": revamped
+        })
+    finally:
+        cur.close()
+        conn.close()
+# KOBO TOKEN
+# new dashbord code flask main start here
+KOBO_TOKEN = "655d3f4a81f57a77da5f6aaf18e43480c33f4e67"  # move to config later
+
+@app.route("/kobo_image")
+def kobo_image():
+    url = request.args.get("url")
+    if not url:
+        return "Missing URL", 400
+
+    headers = {
+        "Authorization": f"Token {KOBO_TOKEN}"
+    }
+
+    try:
+        r = requests.get(url, headers=headers, stream=True)
+        if r.status_code != 200:
+            return f"Error: {r.status_code}", r.status_code
+
+        return Response(
+            r.content,
+            content_type=r.headers.get("Content-Type", "image/jpeg")
+        )
+    except Exception as e:
+        return str(e), 500
+
+# Sites List Pagination
+
+@app.route("/api/sites")
+def api_sites():
+    zone_id = request.args.get("zone_id")
+    division_id = request.args.get("division_id")
+    district_id = request.args.get("district_id")
+    tehsil_id = request.args.get("tehsil_id")
+
+    # ⭐ ADD THESE
+    code = request.args.get("code")
+    name = request.args.get("name")
+    plant_type = request.args.get("plant_type")
+    category = request.args.get("category")
+
+    page = int(request.args.get("page", 1))
+    per_page = int(request.args.get("per_page", 10))
+    per_page = max(1, min(per_page, 100))
+    offset = (page - 1) * per_page
+
+    filters = []
+    params = []
+
+    if zone_id:
+        filters.append("zone_id=%s")
+        params.append(zone_id)
+    if division_id:
+        filters.append("division_id=%s")
+        params.append(division_id)
+    if district_id:
+        filters.append("district_id=%s")
+        params.append(district_id)
+    if tehsil_id:
+        filters.append("tehsil_id=%s")
+        params.append(tehsil_id)
+    # ⭐ SEARCH FILTERS
+    if code:
+        filters.append("code LIKE %s")
+        params.append(f"%{code}%")
+    
+    if name:
+        filters.append("name LIKE %s")
+        params.append(f"%{name}%")
+    
+    if plant_type:
+        filters.append("plant_type=%s")
+        params.append(plant_type)
+    
+    if category:
+       filters.append("LOWER(category) = LOWER(%s)")
+       params.append(category)
+
+
+    where_clause = ""
+    if filters:
+        where_clause = " AND " + " AND ".join(filters)
+
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    try:
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE 1=1 {where_clause}", params)
+        total = cur.fetchone()["total"]
+        total_pages = ceil(total / per_page) if total else 1
+
+        cur.execute(
+            f"""
+            SELECT id,code, name, plant_status, plant_type, category,
+                   zone_id, division_id, district_id, tehsil_id,
+                   latitude, longitude
+            FROM site
+            WHERE 1=1 {where_clause}
+            ORDER BY name ASC
+            LIMIT %s OFFSET %s
+            """,
+            params + [int(per_page), int(offset)]
+        )
+        rows = cur.fetchall()
+
+        status_map = {
+            1: "Functional",
+            0: "Dysfunctional",
+            2: "Partially Functional",
+            3: "Standard Asset"
+        }
+
+        items = []
+        for r in rows:
+            items.append({
+                "id": r["id"],
+                "code": r.get("code"),
+                "name": r.get("name"),
+                "plant_status": r.get("plant_status"),
+                "plant_status_str": status_map.get(r.get("plant_status"), "Unknown"),
+                "plant_type": r.get("plant_type"),
+                "category": r.get("category"),
+                "latitude": r.get("latitude"),
+                "longitude": r.get("longitude"),
+                "zone_id": r.get("zone_id"),
+                "division_id": r.get("division_id"),
+                "district_id": r.get("district_id"),
+                "tehsil_id": r.get("tehsil_id"),
+            })
+
+        from_idx = offset + 1 if total else 0
+        to_idx = min(offset + per_page, total) if total else 0
+
+        return jsonify({
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "total_pages": total_pages,
+            "from": from_idx,
+            "to": to_idx,
+            "items": items
+        })
+    finally:
+        cur.close()
+        conn.close()
+
+
+
+# 🔹 Get zones code new dashbord admin_dashbord selctor 
+@app.route("/db/zones")
+def get_zones():
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("SELECT id, name FROM zone ORDER BY name")
+        zones = [{"id": row["id"], "name": row["name"]} for row in cur.fetchall()]
+        return jsonify(zones)
+    finally:
+        cur.close()
+        conn.close()
+
+
+# 🔹 Get divisions by zone_id
+@app.route("/db/divisions/<int:zone_id>")
+def get_divisions(zone_id):
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("SELECT id, name FROM division WHERE zone_id=%s ORDER BY name", (zone_id,))
+        divisions = [{"id": row["id"], "name": row["name"]} for row in cur.fetchall()]
+        return jsonify(divisions)
+    finally:
+        cur.close()
+        conn.close()
+
+
+# 🔹 Get districts by division_id
+@app.route("/db/districts/<int:division_id>")
+def get_districts(division_id):
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("SELECT id, name FROM district WHERE division_id=%s ORDER BY name", (division_id,))
+        districts = [{"id": row["id"], "name": row["name"]} for row in cur.fetchall()]
+        return jsonify(districts)
+    finally:
+        cur.close()
+        conn.close()
+
+
+# 🔹 Get tehsils by district_id
+@app.route("/db/tehsils/<int:district_id>")
+def get_tehsils(district_id):
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("SELECT id, name FROM tehsil WHERE district_id=%s ORDER BY name", (district_id,))
+        tehsils = [{"id": row["id"], "name": row["name"]} for row in cur.fetchall()]
+        return jsonify(tehsils)
+    finally:
+        cur.close()
+        conn.close()
+
+# 🔹 Get zones code new dashbord admin_dashbord selctor  end code
+# new dashbord code flask main end
+
 
 # district wise site progress code start here
 def f(v):
@@ -1587,8 +2205,6 @@ def edit_project(id):
 #         conn.close()
 
 #     return render_template("edit_project.html", project=project, user_role=user_role)
-
-
 @app.route("/pending_edits")
 def pending_edits():
     if not session.get("user_role"):
@@ -1599,8 +2215,10 @@ def pending_edits():
     cursor = conn.cursor(dictionary=True)
 
     try:
+        # 🔹 Fetch pending edits
         cursor.execute("""
-            SELECT p.id, p.project_id, u.username AS editor_name, p.change_data, p.created_at
+            SELECT p.id, p.project_id, u.username AS editor_name,
+                   p.change_data, p.created_at
             FROM project_edits_pending p
             LEFT JOIN users u ON u.id = p.editor_user_id
             WHERE p.status='pending'
@@ -1608,44 +2226,199 @@ def pending_edits():
         """)
         edits = cursor.fetchall()
 
-        # ✅ Decode JSON change_data
+        # -------------------------------
+        # DEFAULT PROGRESS STRUCTURES
+        # -------------------------------
+
+        default_standalone = {
+            "Civil Work": {
+                "Site handed over to contractor": False,
+                "Tubewell Boring": False,
+                "Excavation till plinth level": False,
+                "Brick work till roof": False,
+                "Roof Concreting / Prefab": False,
+                "Plastering and Flooring": False,
+                "Fixtures / Gate / Fan": False,
+                "Finishing / Injection well": False
+            },
+            "Electricity": {
+                "Internal Electrification": False,
+                "Transformer": False,
+                "Provision of Meters": False
+            },
+            "FP Installation": {
+                "Shift to Site": False,
+                "Installation": False
+            },
+            "Solar": {
+                "Shift to Site": False,
+                "Frame Structure Development": False,
+                "Installation": False
+            },
+            "Commissioned": {
+                "Commissioned": False
+            }
+        }
+
+        default_cluster = {
+            "Construction & Civil Work – 25%": {
+                "Site handed over": False,
+                "Excavation": False,
+                "Brick work": False,
+                "Roof": False,
+                "Tubewell": False,
+                "Solar Installation": False,
+                "Water Treatment": False,
+                "Plastering": False,
+                "Fixtures": False
+            },
+            "OHR – 25%": {
+                "Excavation & Preparation": False,
+                "Foundation": False,
+                "Structure": False,
+                "Utilities": False,
+                "Finishing": False
+            },
+            "Pipeline – 20%": {
+                "Excavation": False,
+                "Pipeline Installation": False,
+                "Backfilling": False
+            },
+            "Markaz – 20%": {
+                "Site Handed Over": False,
+                "Excavation": False,
+                "Brick Work": False,
+                "Tank Installation": False,
+                "Roof": False,
+                "Plastering": False,
+                "Fixtures": False,
+                "Finishing": False
+            },
+            "Electrical – 5%": {
+                "Internal Electrification": False,
+                "Transformer": False,
+                "Meters": False
+            },
+            "Testing & Commissioning – 5%": {
+                "Testing & Commissioning Completed": False
+            }
+        }
+
+        # -------------------------------
+        # PROCESS EACH EDIT
+        # -------------------------------
+
         for e in edits:
-            if e['change_data']:
-                try:
-                    e['change_data'] = json.loads(e['change_data'])
-                except Exception as err:
-                    print(f"Error decoding JSON for pending edit {e['id']}: {err}")
-                    e['change_data'] = {}
-            else:
+
+            # 🔹 Decode JSON safely
+            try:
+                e['change_data'] = json.loads(e['change_data']) if e['change_data'] else {}
+            except Exception as err:
+                print(f"JSON decode error ({e['id']}):", err)
                 e['change_data'] = {}
 
-            # Map DB keys to frontend display keys
-            e['change_data']['district_name'] = e['change_data'].get('district', 'N/A')
-            e['change_data']['tehsil_name'] = e['change_data'].get('tehsil', 'N/A')
-            e['change_data']['project_name'] = e['change_data'].get('name', 'N/A')
+            cd = e['change_data']
+
+            # 🔹 Safe defaults
+            cd['district'] = cd.get('district', 'N/A')
+            cd['tehsil'] = cd.get('tehsil', 'N/A')
+            cd['name'] = cd.get('name', 'N/A')
+            e['editor_name'] = e['editor_name'] or "Unknown"
+
+            # --------------------------------
+            # AUTO DETECT PROJECT TYPE
+            # --------------------------------
+
+            category = str(cd.get("category", "")).lower()
+
+            if "cluster" in category:
+                project_type = "cluster"
+                default_template = default_cluster
+            else:
+                project_type = "standalone"
+                default_template = default_standalone
+
+            cd['progress_type'] = project_type
+
+            # --------------------------------
+            # NORMALIZE EXISTING PROGRESS
+            # --------------------------------
+
+            # 🔹 Ensure progress is always a dict
+            raw_progress = cd.get("progress", {})
+            if isinstance(raw_progress, str):
+                try:
+                    raw_progress = json.loads(raw_progress)
+                except Exception:
+                    raw_progress = {}
+            elif not isinstance(raw_progress, dict):
+                raw_progress = {}
             
+            normalized_progress = {}
+            
+            for section, tasks in raw_progress.items():
+                if not isinstance(tasks, dict):
+                    continue
+                normalized_tasks = {}
+                for task, checked in tasks.items():
+                    if isinstance(checked, bool):
+                        normalized_tasks[task] = checked
+                    elif isinstance(checked, str):
+                        normalized_tasks[task] = checked.lower() in ["true", "1", "on"]
+                    elif isinstance(checked, int):
+                        normalized_tasks[task] = checked != 0
+                    else:
+                        normalized_tasks[task] = False
+                normalized_progress[section] = normalized_tasks
 
-            # Editor fallback
-            e['editor_name'] = e['editor_name'] or 'Unknown'
 
+            # --------------------------------
+            # APPLY CORRECT DEFAULT TEMPLATE
+            # --------------------------------
 
-        pending_edits_count = len(edits)
-        print(f"✅ Pending edits fetched: {pending_edits_count}")
+            final_progress = {}
+
+            for section, tasks in default_template.items():
+
+                final_progress.setdefault(section, {})
+
+                for task, default_val in tasks.items():
+
+                    final_progress[section][task] = (
+                        normalized_progress
+                        .get(section, {})
+                        .get(task, default_val)
+                    )
+
+            cd['progress'] = final_progress
+
+            # 🔥 Debug (optional)
+            # print("DEBUG:", category, "=>", project_type)
+
+        # -------------------------------
 
         return render_template(
             "pending_edits.html",
             edits=edits,
             user_role=session.get("user_role", "").lower(),
-            pending_edits_count=pending_edits_count
+            pending_edits_count=len(edits)
         )
 
-    except Exception as e:
-        flash(f"Error fetching pending edits: {str(e)}", "danger")
+    except Exception as err:
+        flash(f"Error fetching pending edits: {err}", "danger")
         return redirect(url_for("admin_dashboard"))
 
     finally:
         cursor.close()
         conn.close()
+
+
+
+
+
+
+
+
 
 
 @app.context_processor
@@ -2461,167 +3234,167 @@ def get_map_data():
 # Make sure punjab_data is defined (or combine these endpoints with DB queries)
 punjab_data = globals().get("punjab_data", {})
 
-@app.route("/get_divisions/<zone>")
-def get_divisions(zone):
-    divisions = list(punjab_data.get(zone, {}).keys())
-    return jsonify(divisions)
+# @app.route("/get_divisions/<zone>")
+# def get_divisions(zone):
+#     divisions = list(punjab_data.get(zone, {}).keys())
+#     return jsonify(divisions)
 
 
-@app.route("/get_districts/<zone>/<division>")
-def get_districts(zone, division):
-    districts = list(punjab_data.get(zone, {}).get(division, {}).keys())
-    return jsonify(districts)
+# @app.route("/get_districts/<zone>/<division>")
+# def get_districts(zone, division):
+#     districts = list(punjab_data.get(zone, {}).get(division, {}).keys())
+#     return jsonify(districts)
 
 
-@app.route("/get_tehsils/<zone>/<division>/<district>")
-def get_tehsils(zone, division, district):
-    tehsils = punjab_data.get(zone, {}).get(division, {}).get(district, [])
-    return jsonify(tehsils)
+# @app.route("/get_tehsils/<zone>/<division>/<district>")
+# def get_tehsils(zone, division, district):
+#     tehsils = punjab_data.get(zone, {}).get(division, {}).get(district, [])
+#     return jsonify(tehsils)
 
 
-@app.route("/get_name_by_tehsil")
-def get_sites_by_tehsil():
-    tehsil = request.args.get("tehsil")
-    if not tehsil:
-        return jsonify([])
+# @app.route("/get_name_by_tehsil")
+# def get_sites_by_tehsil():
+#     tehsil = request.args.get("tehsil")
+#     if not tehsil:
+#         return jsonify([])
 
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
-    try:
-        cursor.execute("""
-            SELECT name 
-            FROM project_summary_table 
-            WHERE tehsil=%s
-            ORDER BY name
-        """, (tehsil,))
-        sites = cursor.fetchall()
-        return jsonify(sites)
-    except Exception as e:
-        print("Error fetching names:", e)
-        return jsonify([])
-    finally:
-        cursor.close()
-        conn.close()
-
-
-@app.route("/db/zones")
-def db_zones():
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-
-    cur.execute("""
-        SELECT DISTINCT zone 
-        FROM project_summary_table 
-        ORDER BY zone
-    """)
-    data = [r["zone"] for r in cur.fetchall()]
-
-    cur.close()
-    conn.close()
-    return jsonify(data)
-
-@app.route("/db/divisions/<zone>")
-def db_divisions(zone):
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-
-    cur.execute("""
-        SELECT DISTINCT division 
-        FROM project_summary_table 
-        WHERE zone=%s
-        ORDER BY division
-    """, (zone,))
-
-    data = [r["division"] for r in cur.fetchall()]
-    cur.close()
-    conn.close()
-    return jsonify(data)
-
-@app.route("/db/districts/<zone>/<division>")
-def db_districts(zone, division):
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-
-    cur.execute("""
-        SELECT DISTINCT district
-        FROM project_summary_table
-        WHERE zone=%s AND division=%s
-        ORDER BY district
-    """, (zone, division))
-
-    data = [r["district"] for r in cur.fetchall()]
-    cur.close()
-    conn.close()
-    return jsonify(data)
+#     conn = get_db_connection()
+#     cursor = conn.cursor(dictionary=True)
+#     try:
+#         cursor.execute("""
+#             SELECT name 
+#             FROM project_summary_table 
+#             WHERE tehsil=%s
+#             ORDER BY name
+#         """, (tehsil,))
+#         sites = cursor.fetchall()
+#         return jsonify(sites)
+#     except Exception as e:
+#         print("Error fetching names:", e)
+#         return jsonify([])
+#     finally:
+#         cursor.close()
+#         conn.close()
 
 
-@app.route("/db/tehsils/<zone>/<division>/<district>")
-def db_tehsils(zone, division, district):
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
+# @app.route("/db/zones")
+# def db_zones():
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
 
-    cur.execute("""
-        SELECT DISTINCT tehsil
-        FROM project_summary_table
-        WHERE zone=%s AND division=%s AND district=%s
-        ORDER BY tehsil
-    """, (zone, division, district))
+#     cur.execute("""
+#         SELECT DISTINCT zone 
+#         FROM project_summary_table 
+#         ORDER BY zone
+#     """)
+#     data = [r["zone"] for r in cur.fetchall()]
 
-    data = [r["tehsil"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
 
-    cur.close()
-    conn.close()
-    return jsonify(data)
+# @app.route("/db/divisions/<zone>")
+# def db_divisions(zone):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT division 
+#         FROM project_summary_table 
+#         WHERE zone=%s
+#         ORDER BY division
+#     """, (zone,))
+
+#     data = [r["division"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
+
+# @app.route("/db/districts/<zone>/<division>")
+# def db_districts(zone, division):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT district
+#         FROM project_summary_table
+#         WHERE zone=%s AND division=%s
+#         ORDER BY district
+#     """, (zone, division))
+
+#     data = [r["district"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
 
 
-@app.route("/db/categories/<zone>/<division>/<district>/<tehsil>")
-def db_categories(zone, division, district, tehsil):
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
+# @app.route("/db/tehsils/<zone>/<division>/<district>")
+# def db_tehsils(zone, division, district):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
 
-    cur.execute("""
-        SELECT DISTINCT category
-        FROM project_summary_table
-        WHERE TRIM(zone)=TRIM(%s)
-          AND TRIM(division)=TRIM(%s)
-          AND TRIM(district)=TRIM(%s)
-          AND TRIM(tehsil)=TRIM(%s)
-        ORDER BY category
-    """, (zone, division, district, tehsil))
+#     cur.execute("""
+#         SELECT DISTINCT tehsil
+#         FROM project_summary_table
+#         WHERE zone=%s AND division=%s AND district=%s
+#         ORDER BY tehsil
+#     """, (zone, division, district))
 
-    data = [r["category"] for r in cur.fetchall()]
-    cur.close()
-    conn.close()
-    return jsonify(data)
+#     data = [r["tehsil"] for r in cur.fetchall()]
 
-@app.route("/db/projects_by_category")
-def db_projects_by_category():
-    zone = request.args.get("zone")
-    division = request.args.get("division")
-    district = request.args.get("district")
-    tehsil = request.args.get("tehsil")
-    category = request.args.get("category")
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
 
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
 
-    cur.execute("""
-        SELECT id, name
-        FROM project_summary_table
-        WHERE TRIM(zone)=TRIM(%s)
-          AND TRIM(division)=TRIM(%s)
-          AND TRIM(district)=TRIM(%s)
-          AND TRIM(tehsil)=TRIM(%s)
-          AND TRIM(category)=TRIM(%s)
-        ORDER BY name
-    """, (zone, division, district, tehsil, category))
+# @app.route("/db/categories/<zone>/<division>/<district>/<tehsil>")
+# def db_categories(zone, division, district, tehsil):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
 
-    data = cur.fetchall()
+#     cur.execute("""
+#         SELECT DISTINCT category
+#         FROM project_summary_table
+#         WHERE TRIM(zone)=TRIM(%s)
+#           AND TRIM(division)=TRIM(%s)
+#           AND TRIM(district)=TRIM(%s)
+#           AND TRIM(tehsil)=TRIM(%s)
+#         ORDER BY category
+#     """, (zone, division, district, tehsil))
 
-    cur.close()
-    conn.close()
+#     data = [r["category"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
 
-    return jsonify(data)
+# @app.route("/db/projects_by_category")
+# def db_projects_by_category():
+#     zone = request.args.get("zone")
+#     division = request.args.get("division")
+#     district = request.args.get("district")
+#     tehsil = request.args.get("tehsil")
+#     category = request.args.get("category")
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT id, name
+#         FROM project_summary_table
+#         WHERE TRIM(zone)=TRIM(%s)
+#           AND TRIM(division)=TRIM(%s)
+#           AND TRIM(district)=TRIM(%s)
+#           AND TRIM(tehsil)=TRIM(%s)
+#           AND TRIM(category)=TRIM(%s)
+#         ORDER BY name
+#     """, (zone, division, district, tehsil, category))
+
+#     data = cur.fetchall()
+
+#     cur.close()
+#     conn.close()
+
+#     return jsonify(data)
 
 
 
@@ -3332,31 +4105,35 @@ def save_project_update(project_id):
         else:
             
             # Prepare change data for pending approval
-            change_data = {}
-            # ---------------- IMAGE UPLOAD (NON-ADMIN → PENDING) ----------------
-            files = request.files.getlist("images")
+            # ----------------- Create pending folder -----------------
+            pending_folder = os.path.join(app.static_folder, "uploads", "pending", str(project_id), str(user_id))
+            os.makedirs(pending_folder, exist_ok=True)
             
+            # ----------------- Collect change data -----------------
+            change_data = {}
+            
+            # Include basic fields for pending edit
+            for field in basic_fields:
+                value = data.get(field) or project.get(field)
+                if field == "population_count":            
+                    try:
+                        change_data[field] = int(value)
+                    except:
+                        change_data[field] = project.get(field) or 0
+                else:
+                    change_data[field] = value
+            
+            # ----------------- Handle images -----------------
+            files = request.files.getlist("images")
             MAX_FILES = 3
             MAX_FILE_SIZE = 10 * 1024 * 1024
             ALLOWED_EXT = {"jpg", "jpeg", "png"}
             
-            division = data.get("division") or project.get("division") or "general"
-            pending_folder = os.path.join(
-                app.static_folder,
-                "uploads",
-                "divisions",
-                division    # instead of "pending/project_id/user_id"
-            )
-
-            os.makedirs(pending_folder, exist_ok=True)
-            
             new_images = []
-            
             seq = 1
             for file in files:
                 if not file or not file.filename:
                     continue
-            
                 if len(new_images) >= MAX_FILES:
                     break
             
@@ -3378,125 +4155,72 @@ def save_project_update(project_id):
                 new_images.append(filename)
                 seq += 1
             
-            # save image list in pending data
             if new_images:
                 change_data["attachments"] = json.dumps(new_images)
-
+            else:
+                # Keep previous attachments if no new files
+                change_data["attachments"] = project.get("attachments") or "[]"
             
-            # ---------------- Basic fields ----------------
-            for field in basic_fields:
-                if field in data:
-                    # Use new value if provided, otherwise keep old
-                    new_value = data.get(field)
-                    if new_value is not None and new_value != "":
-                        if field == "population_count":
-                            try:
-                                change_data[field] = int(new_value)
-                            except:
-                                change_data[field] = project.get(field) or 0
-                        else:
-                            change_data[field] = new_value
-            
-            # ---------------- Calculate percentages ----------------
+            # ----------------- Calculate percentages -----------------
             if category != "cluster":
                 # Civil Work
                 TOTAL_CIVIL = 55
-                civil_weights = civilPerc
                 for i in range(1, 9):
                     field = f"civil_work_{i}"
-                    checkbox_value = data.get(field)
-                    if checkbox_value in ["on", "1", "true"]:
-                        change_data[field] = round((civil_weights[i-1] / 100) * TOTAL_CIVIL, 2)
-                    elif checkbox_value is not None:
-                        change_data[field] = 0.0
-                
+                    checkbox = data.get(field)
+                    change_data[field] = round((civilPerc[i-1]/100)*TOTAL_CIVIL,2) if checkbox in ["on","1","true"] else 0.0
                 # Electricity
                 TOTAL_ELECT = 5
-                elec_weights = elecPerc
-                for i in range(1, 5): # 4 electricity fields
+                for i in range(1,5):
                     field = f"electricity_{i}"
-                    checkbox_value = data.get(field)
-                    if checkbox_value in ["on", "1", "true"]:
-                        change_data[field] = round((elec_weights[i-1] / 100) * TOTAL_ELECT, 2)
-                    elif checkbox_value is not None:
-                        change_data[field] = 0.0
-                
-                # FP Installed
-                fp1_check = data.get("fp_1")
-                fp2_check = data.get("fp_2")
-                if fp1_check is not None:
-                    change_data["fp_1"] = 10 if fp1_check in ["on", "1", "true"] else 0
-                if fp2_check is not None:
-                    change_data["fp_2"] = 20 if fp2_check in ["on", "1", "true"] else 0
-                
-                if "fp_1" in change_data or "fp_2" in change_data:
-                    fp1_val = change_data.get("fp_1", project.get("fp_1", 0))
-                    fp2_val = change_data.get("fp_2", project.get("fp_2", 0))
-                    change_data["fp_installed"] = fp1_val + fp2_val
-                
-                # Solar Installation
-                solar_checks = {}
-                for i in range(1, 4):
-                    field = f"solar_{i}"
-                    checkbox_value = data.get(field)
-                    if checkbox_value is not None:
-                        solar_checks[field] = checkbox_value
-                
-                if solar_checks:
-                    s1 = 1 if solar_checks.get("solar_1") in ["on", "1", "true"] else 0
-                    s2 = 2 if solar_checks.get("solar_2") in ["on", "1", "true"] else 0
-                    s3 = 2 if solar_checks.get("solar_3") in ["on", "1", "true"] else 0
-                    
-                    change_data["solar_1"] = s1
-                    change_data["solar_2"] = s2
-                    change_data["solar_3"] = s3
-                    change_data["solar"] = s1 + s2 + s3
-                    change_data["solar_availability"] = 1 if (s1 + s2 + s3) > 0 else 0
-                
+                    checkbox = data.get(field)
+                    change_data[field] = round((elecPerc[i-1]/100)*TOTAL_ELECT,2) if checkbox in ["on","1","true"] else 0.0
+                # FP
+                change_data["fp_1"] = 10 if data.get("fp_1") in ["on","1","true"] else 0
+                change_data["fp_2"] = 20 if data.get("fp_2") in ["on","1","true"] else 0
+                change_data["fp_installed"] = change_data["fp_1"] + change_data["fp_2"]
+                # Solar
+                s1 = 1 if data.get("solar_1") in ["on","1","true"] else 0
+                s2 = 2 if data.get("solar_2") in ["on","1","true"] else 0
+                s3 = 2 if data.get("solar_3") in ["on","1","true"] else 0
+                change_data["solar_1"] = s1
+                change_data["solar_2"] = s2
+                change_data["solar_3"] = s3
+                change_data["solar"] = s1+s2+s3
+                change_data["solar_availability"] = 1 if (s1+s2+s3)>0 else 0
                 # Commissioned
-                commissioned_check = data.get("commissioned")
-                if commissioned_check is not None:
-                    change_data["commissioned"] = commPercent if commissioned_check in ["on", "1", "true"] else 0.0
-            
-            else:  # Cluster project
+                change_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
+            else:
+                # Cluster project
                 for k, percent in CLUSTER_FIELDS.items():
-                    checkbox_value = data.get(k)
-                    if checkbox_value is not None:
-                        change_data[k] = percent if checkbox_value in ["on", "1", "true"] else 0.0
-
-            # ✅ ADD: Save to pending edits table
+                    change_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
+            
+            # ----------------- Save pending edits -----------------
             change_data_json = json.dumps(change_data)
             
-            # Check if there's already a pending edit for this project by this user
+            # Check if user already has pending edit
             cur.execute("""
                 SELECT id FROM project_edits_pending 
-                WHERE project_id = %s AND editor_user_id = %s AND status = 'pending'
+                WHERE project_id=%s AND editor_user_id=%s AND status='pending'
             """, (project_id, user_id))
             existing_pending = cur.fetchone()
             
             if existing_pending:
-                # Update existing pending edit
                 cur.execute("""
-                    UPDATE project_edits_pending 
-                    SET change_data = %s, created_at = NOW()
-                    WHERE id = %s
+                    UPDATE project_edits_pending
+                    SET change_data=%s, created_at=NOW()
+                    WHERE id=%s
                 """, (change_data_json, existing_pending['id']))
                 flash("📝 Your pending edit has been updated!", "info")
             else:
-                # Create new pending edit
                 cur.execute("""
-                    INSERT INTO project_edits_pending 
-                    (project_id, editor_user_id, change_data, status, created_at)
-                    VALUES (%s, %s, %s, %s, NOW())
-                """, (
-                    project_id,
-                    user_id,
-                    change_data_json,
-                    'pending'
-                ))
+                    INSERT INTO project_edits_pending (project_id, editor_user_id, change_data, status, created_at)
+                    VALUES (%s,%s,%s,%s,NOW())
+                """, (project_id, user_id, change_data_json, 'pending'))
                 flash("📝 Your changes have been submitted for admin approval!", "info")
             
             conn.commit()
+
 
     except Exception as e:
         conn.rollback()
@@ -3658,6 +4382,18 @@ def send_draft(project_id):
     files = request.files.getlist("images")
     saved_images = []
 
+    # ===== Capture structured progress JSON =====
+    raw_progress = request.form.get("progress")
+
+    if raw_progress:
+        try:
+            progress_json = json.loads(raw_progress)
+        except:
+            progress_json = {}
+    else:
+        progress_json = {}
+
+
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
 
@@ -3788,6 +4524,9 @@ def send_draft(project_id):
 
         # ================= META =================
         update_data["category"] = category
+        update_data["progress"] = json.dumps(progress_json)
+
+
 
         if saved_images:
             update_data["attachments"] = json.dumps(saved_images)
@@ -3813,10 +4552,10 @@ def send_draft(project_id):
         conn.commit()
 
         update_cols = ", ".join([f"{k}=%s" for k in update_data])
-        cur.execute(
-            f"UPDATE project_summary_table SET {update_cols} WHERE id=%s",
-            list(update_data.values()) + [project_id]
-        )
+        # cur.execute(
+        #     f"UPDATE project_summary_table SET {update_cols} WHERE id=%s",
+        #     list(update_data.values()) + [project_id]
+        # )
         conn.commit()
 
         return {"success": True}

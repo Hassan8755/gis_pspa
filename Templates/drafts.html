@@ -11,6 +11,9 @@
 const VALID_DB_FIELDS = [
   "project_id","plant_type","latitude","longitude",
   "district_name","tehsil_name","project_name",
+  "category",
+  "progress",
+
   // Cluster
   "cluster_civil_1","cluster_civil_2","cluster_civil_3","cluster_civil_4",
   "cluster_civil_5","cluster_civil_6","cluster_civil_7","cluster_civil_8","cluster_civil_9",
@@ -31,42 +34,50 @@ const VALID_DB_FIELDS = [
 
 // ======================= RENDER DRAFT LIST ======================
 const list = document.getElementById("draftList");
-
-for (let key in localStorage) {
-  if (!key.startsWith("draft_project_")) continue;
+// ======================= RENDER DRAFT LIST ======================
+Object.keys(localStorage).forEach(key => {
+  if (!key.startsWith("draft_project_")) return;
 
   const data = JSON.parse(localStorage.getItem(key));
-  if (!data) continue;
+  if (!data) return;
 
   const li = document.createElement("li");
   li.className = "list-group-item mb-2";
 
   let imagesHtml = "";
   if (Array.isArray(data.images)) {
-    imagesHtml = data.images.map((img,i) => {
-      return `<img src="${img}" style="height:60px; margin-right:5px;">`;
-    }).join(" ");
+    imagesHtml = data.images.map((img, i) => 
+      `<img src="${img}" style="height:60px; margin-right:5px;">`
+    ).join(" ");
   }
 
   li.innerHTML = `
-  <div>
-    <b>Project ID:</b> ${data.project_id} <br>
-    <b>District:</b> ${data.district_name || "N/A"} <br>
-    <b>Tehsil:</b> ${data.tehsil_name || "N/A"} <br>
-    <b>Site Name:</b> ${data.project_name || "N/A"} <br>
-    
-    <small class="text-muted">(${data.saved_at || ""})</small>
-    <div class="mt-2">${imagesHtml}</div>
-  </div>
-  <div class="mt-2">
-    <button class="btn btn-primary btn-sm sendDraftBtn" data-key="${key}">
-      🚀 Send to Server
-    </button>
-  </div>
+    <div>
+      <b>Project ID:</b> ${data.project_id} <br>
+      <b>District:</b> ${data.district_name || "N/A"} <br>
+      <b>Tehsil:</b> ${data.tehsil_name || "N/A"} <br>
+      <b>Site Name:</b> ${data.project_name || "N/A"} <br>
+      <small class="text-muted">(${data.saved_at || ""})</small>
+      <div class="mt-2">${imagesHtml}</div>
+    </div>
+    <div class="mt-2">
+      <button class="btn btn-primary btn-sm sendDraftBtn" data-key="${key}">
+        🚀 Send to Server
+      </button>
+    </div>
   `;
 
   list.appendChild(li);
-}
+});
+
+// ======================= BUTTON LISTENERS ======================
+document.querySelectorAll(".sendDraftBtn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const key = btn.dataset.key;
+    await sendDraft(key);
+  });
+});
+
 
 // ======================= SEND DRAFT =============================
 async function sendDraft(key) {
@@ -86,12 +97,23 @@ for (const k of VALID_DB_FIELDS) {
     if (k === "project_name") value = data.project_name;
 
     if (value !== undefined) {
-        // Append using DB column names
-        if (k === "district_name") formData.append("district", value);
-        else if (k === "tehsil_name") formData.append("tehsil", value);
-        else if (k === "project_name") formData.append("name", value);
-        else formData.append(k, value);
-    }
+
+    if (k === "district_name")
+        formData.append("district", value);
+
+    else if (k === "tehsil_name")
+        formData.append("tehsil", value);
+
+    else if (k === "project_name")
+        formData.append("name", value);
+
+    else if (k === "progress")
+        formData.append("progress", JSON.stringify(value));
+
+    else
+        formData.append(k, value);
+}
+
 }
 
 

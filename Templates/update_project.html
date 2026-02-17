@@ -84,7 +84,9 @@ document.getElementById("clearLocalDataBtn").addEventListener("click", ()=>{
       
 
       <!-- ====================== 🔹 Project Form ====================== -->
-      <form id="projectForm" method="POST" enctype="multipart/form-data">
+      <form id="projectForm" method="POST" enctype="multipart/form-data" action="/update_project/0">
+<!-- 🔹 Default action added so POST always works even if no project selected -->
+
 
         
          <div class="col-lg-3 col-md-4 col-sm-6">
@@ -192,6 +194,9 @@ document.addEventListener("click", function (e) {
         </div>
 
         <div class="text-center mt-4">
+          <input type="hidden" name="action_type" value="pending">
+<!-- 🔹 Non-admin users ke liye action_type set -->
+
           <button type="submit" class="btn btn-success px-4 shadow-sm">💾 Save Changes</button>
           <button type="button" id="saveDraftBtn"
               class="btn btn-warning px-4 ms-2">
@@ -556,7 +561,8 @@ window.loadZonesOffline = async function (){
 
        //---- const attachments = project.attachments_list || [];----
 
-        const attachments = project.attachments || [];
+        const attachments = project.attachments || project.images || [];
+
 
 
         if(project.category.toLowerCase() === "cluster") {
@@ -768,10 +774,18 @@ window.loadZonesOffline = async function (){
         });
 
         projectForm.addEventListener('submit', e=>{
-            const dt = new DataTransfer();
-            selectedFiles.forEach(f=>dt.items.add(f));
-            attachmentsInput.files = dt.files;
-        });
+    const projectId = projectSelect.value;
+    if(!projectId){
+        e.preventDefault();
+        alert("⚠️ Please select a project before saving changes");
+        return false;
+    }
+    const dt = new DataTransfer();
+    selectedFiles.forEach(f=>dt.items.add(f));
+    attachmentsInput.files = dt.files;
+});
+<!-- 🔹 Prevent form submit if no project selected -->
+
 
     });
 
@@ -811,12 +825,17 @@ obj.tehsil_name = document.getElementById("tehsilSelect")
 
   // ------------------- Images -------------------
   const imagesInput = document.getElementById("imagesInput");
-  obj.images = [];
-  if(imagesInput && imagesInput.files.length>0){
-      for(let f of imagesInput.files){
-          obj.images.push(await fileToBase64(f));
-      }
-  }
+  // ------------------- Merge with existing draft -------------------
+const draftKey = "draft_project_" + obj.project_id;
+const existingDraft = JSON.parse(localStorage.getItem(draftKey)) || { images: [] };
+
+// Merge new form data with existing images
+obj.images = existingDraft.images.concat(
+    imagesInput && imagesInput.files.length > 0
+        ? await Promise.all(Array.from(imagesInput.files).map(f => fileToBase64(f)))
+        : []
+);
+
 
   // ------------------- Save Draft -------------------
   localStorage.setItem("draft_project_" + obj.project_id, JSON.stringify(obj));

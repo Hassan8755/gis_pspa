@@ -1,0 +1,553 @@
+{% extends "base.html" %}
+{% block content %}
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_dashboard.css') }}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+<style>
+/* 🔵 Charts & Cards */
+.chart-wrapper{ position:relative; width:120px; height:120px; }
+.chart-wrapper canvas{ width:100%!important; height:100%!important; }
+.left-card{ min-height:210px; }
+.right-card{ min-height:50px; }
+.right-icon{ width:40px; height:40px; }
+
+/* Project Cards */
+.project-card {
+    min-height: 180px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    border-radius: 15px;
+}
+.project-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 12px 25px rgba(0,0,0,0.25);
+    filter: brightness(1.08);
+}
+.card .rounded-circle {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+}
+.project-card:hover .rounded-circle { transform: scale(1.1); }
+.district-link { color:#0d6efd; text-decoration:none; cursor:pointer; font-weight:500; }
+.district-link:hover { text-decoration:underline; color:#084298; }
+</style>
+
+<div class="container-fluid py-4">
+
+  <!-- Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show mt-3 text-center shadow-sm" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- Dashboard Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center bg-white shadow-sm rounded p-4 mb-4 border-start border-4 border-primary">
+      <div class="text-center text-md-start mb-3 mb-md-0">
+        <h2 class="fw-bold mb-1 text-primary"><i class="fa-solid fa-chart-line me-2"></i>Project Inspection Dashboard</h2>
+        <h5 class="text-secondary mb-0 fw-semibold"><i class="fa-solid fa-droplet me-2"></i>Saaf Pani Authority Spatial Information System (SPASIS)</h5>
+      </div>
+      <div class="text-center mt-3 mt-md-0">
+        {% if role == 'fwo' %}
+          <img src="{{ url_for('static', filename='images/punjab_logo.png') }}" class="img-fluid" style="max-height:60px;">
+          <img src="{{ url_for('static', filename='images/pspa_logo.png') }}" class="img-fluid" style="max-height:60px;">
+          <img src="{{ url_for('static', filename='images/fwo_logo.png') }}" class="img-fluid" style="max-height:70px;">
+        {% else %}
+          <img src="{{ url_for('static', filename='images/punjab_logo.png') }}" class="img-fluid" style="max-height:60px;">
+          <img src="{{ url_for('static', filename='images/pspa_logo.png') }}" class="img-fluid" style="max-height:60px;">
+        {% endif %}
+      </div>
+  </div>
+
+  <!-- Top Cards -->
+  <div class="row g-3 mb-4 mt-n2">
+    <!-- Total -->
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-lg text-center h-100" style="background:linear-gradient(135deg,#667eea,#764ba2)">
+        <div class="card-body text-white p-3 d-flex align-items-center">
+          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-building fs-4 text-primary"></i></div>
+          <div class="d-flex flex-column">
+            <h4 class="fw-bold mb-0" id="totalProjects">{{ total_projects }}</h4>
+            <p class="mb-0 small">Project Sites</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Functional -->
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Functional" style="background:linear-gradient(135deg,#11998e,#38ef7d)">
+        <div class="card-body text-white d-flex align-items-center p-3">
+          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-check-circle fs-4 text-success"></i></div>
+          <div class="d-flex flex-column">
+            <h4 class="fw-bold mb-1" id="functionalProjects">{{ functional_projects }}</h4>
+            <p class="mb-0 small">Functional</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dysfunctional -->
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Dysfunctional" style="background:linear-gradient(135deg,#f46b45,#eea849)">
+        <div class="card-body text-white d-flex align-items-center p-3">
+          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-arrow-clockwise fs-4 text-warning"></i></div>
+          <div class="d-flex flex-column">
+            <h4 class="fw-bold mb-1" id="dysfunctionalProjects">{{ dysfunctional_projects }}</h4>
+            <p class="mb-0 small">Dysfunctional</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Partially Functional -->
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Partially Functional" style="background:linear-gradient(135deg,#f46b45,#49a6ee)">
+        <div class="card-body text-white d-flex align-items-center p-3">
+          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-hourglass-split fs-4 text-secondary"></i></div>
+          <div class="d-flex flex-column">
+            <h4 class="fw-bold mb-1" id="partiallyFunctionalProjects">{{ partially_functional_projects }}</h4>
+            <p class="mb-0 small">Partially Functional</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Strandard Asset -->
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Strandard Asset" style="background:linear-gradient(135deg,#f46b45,#8049ee)">
+        <div class="card-body text-white d-flex align-items-center p-3">
+          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-tools fs-4 text-warning"></i></div>
+          <div class="d-flex flex-column">
+            <h4 class="fw-bold mb-1" id="strandardAssetProjects">{{ strandard_asset_projects }}</h4>
+            <p class="mb-0 small">Strandard Asset</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inspected -->
+    <div class="col-6 col-md-2">
+      <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Inspected" style="background:linear-gradient(135deg,#8e2de2,#4a00e0)">
+        <div class="card-body text-white d-flex align-items-center p-3">
+          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-pause-circle fs-4 text-secondary"></i></div>
+          <div class="d-flex flex-column">
+            <h4 class="fw-bold mb-1" id="inspectedProjects">{{ inspected_projects }}</h4>
+            <p class="mb-0 small">Inspected</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+
+<!-- Second Row - Type Summary Cards -->
+<div class="row g-3 mb-4">
+
+  <!-- MF (Changed) -->
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center h-100"
+         style="background:linear-gradient(135deg,#00b09b,#96c93d);">
+      <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+        <h4 class="fw-bold mb-1" id="mfCount">{{ mf }}</h4>
+        <p class="mb-0 small">MF</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- RO (Unchanged) -->
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center h-100"
+         style="background:linear-gradient(135deg,#36b9cc,#3a7bd5);">
+      <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+        <h4 class="fw-bold mb-1" id="roCount">{{ ro }}</h4>
+        <p class="mb-0 small">RO</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- UF (Unchanged) -->
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center h-100"
+         style="background:linear-gradient(135deg,#f6c23e,#f7971e);">
+      <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+        <h4 class="fw-bold mb-1" id="ufCount">{{ uf }}</h4>
+        <p class="mb-0 small">UF</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legacy Plant (Changed) -->
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center h-100"
+         style="background:linear-gradient(135deg,#fc5c7d,#6a82fb);">
+      <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+        <h4 class="fw-bold mb-1" id="legacyPlantCount">{{ legacy_plant }}</h4>
+        <p class="mb-0 small">Legacy Plant</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PSPA (Unchanged) -->
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center h-100"
+         style="background:linear-gradient(135deg,#36d1dc,#5b86e5);">
+      <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+        <h4 class="fw-bold mb-1" id="pspaCount">{{ pspa }}</h4>
+        <p class="mb-0 small">PSPA</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revamped (Changed) -->
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center h-100"
+         style="background:linear-gradient(135deg,#ff9966,#ff5e62);">
+      <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+        <h4 class="fw-bold mb-1" id="revampedCount">{{ revamped }}</h4>
+        <p class="mb-0 small">Revamped</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+  <!-- Cascading Dropdowns -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-3 col-md-4 col-sm-6">
+      <label class="form-label fw-semibold">Zone</label>
+      <select id="zoneSelect" class="form-select"><option value="">Select Zone</option></select>
+    </div>
+    <div class="col-lg-3 col-md-4 col-sm-6">
+      <label class="form-label fw-semibold">Division</label>
+      <select id="divisionSelect" class="form-select"><option value="">Select Division</option></select>
+    </div>
+    <div class="col-lg-3 col-md-4 col-sm-6">
+      <label class="form-label fw-semibold">District</label>
+      <select id="districtSelect" class="form-select"><option value="">Select District</option></select>
+    </div>
+    <div class="col-lg-3 col-md-4 col-sm-6">
+      <label class="form-label fw-semibold">Tehsil</label>
+      <select id="tehsilSelect" class="form-select"><option value="">Select Tehsil</option></select>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div id="map" style="height:600px;"></div>
+
+<!-- Sites List (Same as Total count, Paginated) -->
+<!-- <div class="bg-white shadow-sm rounded p-3 mt-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h5 class="mb-0 fw-bold text-primary">Sites List</h5>
+    <div class="d-flex align-items-center gap-2">
+      <label class="small text-muted mb-0">Per page</label>
+      <select id="perPageSelect" class="form-select form-select-sm" style="width:90px;">
+        <option value="10" selected>10</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive mt-3">
+    <table class="table table-sm table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Site Name</th>
+          <th>Status</th>
+          <th>Type</th>
+          <th>Category</th>
+          <th class="text-end">Map</th>
+        </tr>
+      </thead>
+      <tbody id="sitesTbody">
+        <tr><td colspan="6" class="text-center text-muted py-4">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mt-2">
+    <div class="small text-muted" id="sitesMeta">—</div>
+    <nav>
+      <ul class="pagination pagination-sm mb-0" id="sitesPagination"></ul>
+    </nav>
+  </div>
+</div> -->
+
+<div class="bg-white shadow-sm rounded p-3 mt-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h5 class="mb-0 fw-bold text-primary">Sites List</h5>
+    <div class="d-flex align-items-center gap-2">
+      <label class="small text-muted mb-0">Per page</label>
+      <select id="perPageSelect" class="form-select form-select-sm" style="width:90px;">
+        <option value="20" selected>20</option>
+        <option value="10">10</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="row g-2 mb-2">
+    <div class="col-md-3">
+      <input type="text" id="searchCode" class="form-control form-control-sm" placeholder="Search Code">
+    </div>
+    <div class="col-md-3">
+      <input type="text" id="searchName" class="form-control form-control-sm" placeholder="Search Name">
+    </div>
+    <div class="col-md-3">
+      <select id="filterPlantType" class="form-select form-select-sm">
+        <option value="">All Plant Types</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select id="filterCategory" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Plant Type</th>
+          <th>Category</th>
+          <th class="text-end">Map</th>
+        </tr>
+      </thead>
+      <tbody id="sitesTbody">
+        <tr><td colspan="6" class="text-center text-muted py-4">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mt-2">
+    <div class="small text-muted" id="sitesMeta">—</div>
+    <nav>
+      <ul class="pagination pagination-sm mb-0" id="sitesPagination"></ul>
+    </nav>
+  </div>
+</div>
+
+<!-- Script Code -->
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+// 1️⃣ Projects from backend
+const projects = {{ project_list | tojson }};
+
+// 2️⃣ Map Initialization
+let map = L.map("map").setView([31.5, 74.3], 7);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
+let markersLayer = L.layerGroup().addTo(map);
+
+// 3️⃣ Show Markers on Map
+function showMarkers(list = projects){
+  markersLayer.clearLayers();
+  list.forEach(p => {
+    const status = p.plant_status;
+    if(status !== 1 && status !== 0) return;
+
+    const lat = parseFloat(p.latitude);
+    const lng = parseFloat(p.longitude);
+    if(isNaN(lat) || isNaN(lng)) return;
+
+    const color = status === 1 ? "green" : "red";
+    const statusText = status === 1 ? "Functional" : "Dysfunctional";
+
+    const inspected = (p.is_inspected === 1 || p.is_inspected === true || p.is_inspected === "1");
+    const inspectedLine = inspected ? `<br><b>Inspection:</b> ✅ Inspected` : `<br><b>Inspection:</b> Not inspected`;
+    const inspectedAt = p.inspection_at ? `<br><b>Inspected at:</b> ${new Date(p.inspection_at).toISOString().split("T")[0]}` : "";
+
+    const imgs = [p.image_1, p.image_2, p.image_3].filter(u => u && String(u).trim() !== "");
+    const imagesHtml = imgs.length ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+      ${imgs.map(u => {
+        const prox = `/kobo_image?url=${encodeURIComponent(u)}`;
+        return `<a href="${prox}" target="_blank" rel="noopener">
+                  <img src="${prox}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #ddd;" />
+                </a>`;
+      }).join("")}
+    </div>` : "";
+
+    L.circleMarker([lat,lng], { radius:8, color:color, fillColor:color, fillOpacity:0.85 })
+      .bindPopup(`<strong>${p.name}</strong><br><b>Status:</b> ${statusText}${inspectedLine}${inspectedAt}${imagesHtml}`)
+      .addTo(markersLayer);
+  });
+
+  if(markersLayer.getLayers().length>0) map.fitBounds(markersLayer.getBounds(), { padding:[40,40] });
+}
+
+// 4️⃣ Top Cards Filter by Status
+document.querySelectorAll('.project-card[data-status]').forEach(card=>{
+  card.addEventListener('click', ()=>{
+    const status = card.getAttribute('data-status').toLowerCase();
+    document.querySelectorAll('.project-card[data-status]').forEach(c=>c.classList.remove('active-filter'));
+    card.classList.add('active-filter');
+    const filtered = projects.filter(p => (p.plant_status_str||"").toLowerCase()===status);
+    showMarkers(filtered);
+  });
+});
+
+// 5️⃣ Cascading Dropdowns
+const zoneSelect = document.getElementById("zoneSelect");
+const divisionSelect = document.getElementById("divisionSelect");
+const districtSelect = document.getElementById("districtSelect");
+const tehsilSelect = document.getElementById("tehsilSelect");
+
+function updateCounts(){
+  const z=zoneSelect.value||"", d=divisionSelect.value||"", di=districtSelect.value||"", t=tehsilSelect.value||"";
+  fetch(`/api/site_counts?zone_id=${z}&division_id=${d}&district_id=${di}&tehsil_id=${t}`)
+    .then(r=>r.json()).then(data=>{
+      document.getElementById("totalProjects").innerText=data.total||0;
+      document.getElementById("functionalProjects").innerText=data.functional||0;
+      document.getElementById("dysfunctionalProjects").innerText=data.dysfunctional||0;
+      document.getElementById("partiallyFunctionalProjects").innerText=data.partially_functional||0;
+      document.getElementById("strandardAssetProjects").innerText=data.strandard_asset||0;
+      document.getElementById("inspectedProjects").innerText=data.inspected||0;
+      document.getElementById("mfCount").innerText=data.mf||0;
+      document.getElementById("roCount").innerText=data.ro||0;
+      document.getElementById("ufCount").innerText=data.uf||0;
+      document.getElementById("legacyPlantCount").innerText=data.legacy_plant||0;
+      document.getElementById("pspaCount").innerText=data.pspa||0;
+      document.getElementById("revampedCount").innerText=data.revamped||0;
+    });
+  const filtered = projects.filter(p=>(!z||p.zone_id==z)&&(!d||p.division_id==d)&&(!di||p.district_id==di)&&(!t||p.tehsil_id==t));
+  showMarkers(filtered);
+  loadSites(1);
+}
+
+// 6️⃣ Populate Plant Type & Category Filters
+const plantTypes = [...new Set(projects.map(p => p.plant_type).filter(Boolean))];
+const categories = [...new Set(projects.map(p => p.category).filter(Boolean))];
+
+const plantTypeSelect = document.getElementById("filterPlantType");
+const categorySelect = document.getElementById("filterCategory");
+
+plantTypes.forEach(pt => plantTypeSelect.innerHTML += `<option value="${pt}">${pt}</option>`);
+categories.forEach(cat => categorySelect.innerHTML += `<option value="${cat}">${cat}</option>`);
+
+["searchCode","searchName","filterPlantType","filterCategory"].forEach(id=>{
+  document.getElementById(id).addEventListener("input",()=>loadSites(1));
+});
+
+// 7️⃣ Sites Table Pagination & Filtering
+let currentSitesPage = 1;
+const sitesTbody = document.getElementById("sitesTbody");
+const sitesPagination = document.getElementById("sitesPagination");
+const sitesMeta = document.getElementById("sitesMeta");
+const perPageSelect = document.getElementById("perPageSelect");
+
+function buildSitesQuery(pageOverride=null){
+  const z=zoneSelect.value||"", d=divisionSelect.value||"", di=districtSelect.value||"", t=tehsilSelect.value||"";
+  const page = pageOverride ?? currentSitesPage;
+  const perPage = perPageSelect.value || 20;
+
+  const params = new URLSearchParams();
+  if(z) params.append("zone_id", z);
+  if(d) params.append("division_id", d);
+  if(di) params.append("district_id", di);
+  if(t) params.append("tehsil_id", t);
+  params.append("page", page);
+  params.append("per_page", perPage);
+
+  const code = document.getElementById("searchCode").value.trim();
+  const name = document.getElementById("searchName").value.trim();
+  const plantType = document.getElementById("filterPlantType").value;
+  const category = document.getElementById("filterCategory").value;
+
+  if(code) params.append("code", code);
+  if(name) params.append("name", name);
+  if(plantType) params.append("plant_type", plantType);
+  if(category) params.append("category", category);
+
+  return params.toString();
+}
+
+function goToSiteOnMap(lat,lng,name,statusText){
+  const la=parseFloat(lat), lo=parseFloat(lng);
+  if(isNaN(la)||isNaN(lo)) return;
+  map.setView([la,lo],13);
+  L.popup().setLatLng([la,lo]).setContent(`<strong>${name}</strong><br>Status: ${statusText}`).openOn(map);
+}
+
+function renderSitesTable(data){
+  const rows = data.items || [];
+  if(!rows.length){ sitesTbody.innerHTML=`<tr><td colspan="6" class="text-center text-muted py-4">No sites found.</td></tr>`; return; }
+  sitesTbody.innerHTML = rows.map((s, idx)=>{
+    const lat=s.latitude||"", lng=s.longitude||"";
+    const safeName=(s.name||"").replace(/'/g,"\\'");
+    return `<tr>
+      <td>${(data.from||1)+idx}</td>
+      <td>${s.code || "-"}</td>
+      <td class="fw-semibold">${s.name || "-"}</td>
+      <td>${s.plant_type || "-"}</td>
+      <td>${s.category || "-"}</td>
+      <td class="text-end">
+        ${lat && lng ? `<button class="btn btn-sm btn-outline-primary" onclick="goToSiteOnMap('${lat}','${lng}','${safeName}','${s.plant_status_str || ""}')">View</button>` : `<span class="text-muted small">—</span>`}
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function renderSitesPagination(data){
+  const page=data.page||1, totalPages=data.total_pages||1;
+  sitesPagination.innerHTML="";
+  const prevDisabled=page<=1?"disabled":"";
+  const nextDisabled=page>=totalPages?"disabled":"";
+  sitesPagination.innerHTML+=`<li class="page-item ${prevDisabled}"><button class="page-link" ${prevDisabled} onclick="loadSites(${page-1})">Prev</button></li>`;
+  const start=Math.max(1,page-2), end=Math.min(totalPages,start+4);
+  for(let p=start;p<=end;p++){ const active=p===page?"active":""; sitesPagination.innerHTML+=`<li class="page-item ${active}"><button class="page-link" onclick="loadSites(${p})">${p}</button></li>`; }
+  sitesPagination.innerHTML+=`<li class="page-item ${nextDisabled}"><button class="page-link" ${nextDisabled} onclick="loadSites(${page+1})">Next</button></li>`;
+}
+
+function loadSites(page=1){
+  currentSitesPage=page;
+  if(!sitesTbody) return;
+  sitesTbody.innerHTML=`<tr><td colspan="6" class="text-center text-muted py-4">Loading...</td></tr>`;
+  fetch(`/api/sites?${buildSitesQuery(page)}`)
+    .then(r=>r.json()).then(data=>{
+      const total=data.total||0, from=data.from||0, to=data.to||0;
+      sitesMeta.innerText = total ? `Showing ${from}-${to} of ${total}` : `No records`;
+      renderSitesTable(data);
+      renderSitesPagination(data);
+    }).catch(()=>{ sitesTbody.innerHTML=`<tr><td colspan="6" class="text-center text-danger py-4">Failed to load sites list.</td></tr>`; });
+}
+
+if(perPageSelect) perPageSelect.addEventListener("change",()=>loadSites(1));
+
+// 8️⃣ Load zones and initial counts
+fetch("/db/zones").then(r=>r.json()).then(data=>{
+  zoneSelect.innerHTML='<option value="">Select Zone</option>';
+  data.forEach(z=>zoneSelect.innerHTML+=`<option value="${z.id}">${z.name}</option>`);
+  updateCounts();
+});
+
+// 9️⃣ Dropdown Change Events
+zoneSelect.addEventListener("change",()=>{ updateCounts(); });
+divisionSelect.addEventListener("change",()=>{ updateCounts(); });
+districtSelect.addEventListener("change",()=>{ updateCounts(); });
+tehsilSelect.addEventListener("change",()=>{ updateCounts(); });
+
+// 🔟 Initial load
+loadSites(1);
+</script>
+
+
+
+
+
+{% endblock %}

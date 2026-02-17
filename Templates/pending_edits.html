@@ -1,9 +1,46 @@
 {% extends "base.html" %}
 
 {% block content %}
+<style>
+/* Prevent page shift when modal opens */
+body.modal-open {
+    padding-right: 0 !important;
+}
+
+/* Prevent horizontal scroll / page jump */
+body {
+    overflow-y: scroll; /* always show vertical scrollbar */
+}
+
+/* Table container fixed for stability */
+.table-responsive {
+    overflow-y: auto;
+    overflow-x: auto;
+    max-height: 80vh; /* prevent page jump when modal opens */
+}
+
+/* Remove hover / transition / shadow effects to stop flicker */
+.table-striped tbody tr:hover {
+    background-color: #f8f9fa !important;
+}
+
+.table-bordered td, .table-bordered th,
+.card, .card-body, .btn,
+.img-fluid {
+    transition: none !important;
+    box-shadow: none !important;
+}
+
+/* Remove focus outline / ripple */
+button:focus, .btn:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+</style>
+
 <div class="container-fluid mt-4">
 
-  <!-- 🔷 Page Header -->
+  <!-- Page Header -->
   <div class="d-flex justify-content-between align-items-center mb-4 p-3 rounded shadow-sm"
        style="background: linear-gradient(90deg, #007bff, #0048b3); color: white;">
     <h3 class="mb-0"><i class="bi bi-hourglass-split"></i> Pending Project Edits</h3>
@@ -12,7 +49,7 @@
     </a>
   </div>
 
-  <!-- ✅ Flash messages -->
+  <!-- Flash messages -->
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
       {% for category, message in messages %}
@@ -24,7 +61,7 @@
     {% endif %}
   {% endwith %}
 
-  <!-- 🧩 Table of Pending Edits -->
+  <!-- Table of Pending Edits -->
   <div class="card shadow-sm">
     <div class="card-body">
       {% if edits %}
@@ -47,107 +84,23 @@
               <tr>
                 <td>{{ loop.index }}</td>
                 <td>{{ e.project_id or 'N/A' }}</td>
-                <td>{{ e.editor_name }}</td>
-                <td>{{ e.change_data.district or 'N/A' }}</td>
-                <td>{{ e.change_data.tehsil or 'N/A' }}</td>
-                <td>{{ e.change_data.name or 'N/A' }}</td>
+                <td>{{ e.editor_name or '-' }}</td>
+                <td>{{ e.change_data.district if e.change_data.district is defined else 'N/A' }}</td>
+                <td>{{ e.change_data.tehsil if e.change_data.tehsil is defined else 'N/A' }}</td>
+                <td>{{ e.change_data.name if e.change_data.name is defined else 'N/A' }}</td>
                 <td>{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') if e.created_at else '-' }}</td>
                 <td class="text-center">
-                  <!-- 🟢 View JSON Details (Modal Trigger) -->
                   <button class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#detailsModal{{ e.id }}">
                     <i class="bi bi-eye"></i> View
                   </button>
-
-                  <!-- ✅ Approve Button -->
-                  <button type="button"
-                          class="btn btn-success btn-sm"
-                          onclick="checkRights('approve', {{ e.id }})">
+                  <button type="button" class="btn btn-success btn-sm" onclick="checkRights('approve', {{ e.id }})">
                     <i class="bi bi-check-circle"></i> Approve
                   </button>
-
-                  <!-- ❌ Reject Button -->
-                  <button type="button"
-                          class="btn btn-danger btn-sm"
-                          onclick="checkRights('reject', {{ e.id }})">
+                  <button type="button" class="btn btn-danger btn-sm" onclick="checkRights('reject', {{ e.id }})">
                     <i class="bi bi-x-circle"></i> Reject
                   </button>
                 </td>
               </tr>
-
-              <!-- 🔍 Modal to show JSON edit details -->
-              <div class="modal fade" id="detailsModal{{ e.id }}" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog modal-lg modal-dialog-scrollable">
-                  <div class="modal-content">
-                    <div class="modal-header bg-primary text-white">
-                      <h5 class="modal-title"><i class="bi bi-file-earmark-text"></i> Edit Details - Project ID {{ e.project_id }}</h5>
-                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <h6>Project Info</h6>
-                        <ul>
-                            <li><b>Zone:</b> {{ e.change_data.zone }}</li>
-                            <li><b>Division:</b> {{ e.change_data.division }}</li>
-                            <li><b>District:</b> {{ e.change_data.district }}</li>
-                            <li><b>Tehsil:</b> {{ e.change_data.tehsil }}</li>
-                            <li><b>Site Name:</b> {{ e.change_data.name }}</li>
-                            <li><b>Plant Type:</b> {{ e.change_data.plant_type }}</li>
-                            <li><b>Latitude:</b> {{ e.change_data.latitude }}</li>
-                            <li><b>Longitude:</b> {{ e.change_data.longitude }}</li>
-                            <li><b>Category:</b> {{ e.change_data.category }}</li>
-                        </ul>
-                    
-                        <!-- 📷 PENDING IMAGES (ADD HERE) -->
-                        {% if e.change_data.attachments is defined %}
-                          <hr>
-                          <h6>📷 Pending Images</h6>
-                          <div class="d-flex flex-wrap gap-2">
-                            {% for img in e.change_data.attachments %}
-                              <img
-                                  src="{{ url_for(
-                                      'static',
-                                      filename='uploads/divisions/' ~ e.change_data.division ~ '/' ~ img
-                                  ) }}"
-                                  class="img-fluid rounded shadow-sm"
-                                  style="height:120px; object-fit:cover;"
-                                  alt="project image">
-                            {% endfor %}
-                          </div>
-                        {% else %}
-                          <p class="text-muted">No images attached.</p>
-                        {% endif %}
-                    
-                        <!-- 🔽 EXISTING PROGRESS CODE -->
-                        <hr>
-                        <h6>Progress</h6>
-                        {% if e.change_data.progress is defined %}
-                            {% if e.change_data.progress_type == "standalone" %}
-                                {% for key, val in e.change_data.progress.items() %}
-                                    <div><b>{{ key }}:</b> {{ val }}%</div>
-                                {% endfor %}
-                            {% else %}
-                                {% for cluster, items in e.change_data.progress.items() %}
-                                    <div>
-                                        <b>{{ cluster }}</b>
-                                        <ul>
-                                            {% for item, status in items.items() %}
-                                                <li>{{ item }} : {% if status %}✔{% else %}❌{% endif %}</li>
-                                            {% endfor %}
-                                        </ul>
-                                    </div>
-                                {% endfor %}
-                            {% endif %}
-                        {% else %}
-                            <div>No progress data available.</div>
-                        {% endif %}
-                    </div>
-
-
-                    <div class="modal-footer">
-                      <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
 
               {% endfor %}
             </tbody>
@@ -162,33 +115,96 @@
   </div>
 </div>
 
+<!-- Modals outside table -->
+{% for e in edits %}
+<div class="modal" id="detailsModal{{ e.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="bi bi-file-earmark-text"></i> Edit Details - Project ID {{ e.project_id }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+          <h6>Project Info</h6>
+          <ul>
+              <li><b>Zone:</b> {{ e.change_data.zone if e.change_data.zone is defined else '-' }}</li>
+              <li><b>Division:</b> {{ e.change_data.division if e.change_data.division is defined else '-' }}</li>
+              <li><b>District:</b> {{ e.change_data.district if e.change_data.district is defined else '-' }}</li>
+              <li><b>Tehsil:</b> {{ e.change_data.tehsil if e.change_data.tehsil is defined else '-' }}</li>
+              <li><b>Site Name:</b> {{ e.change_data.name if e.change_data.name is defined else '-' }}</li>
+              <li><b>Plant Type:</b> {{ e.change_data.plant_type if e.change_data.plant_type is defined else '-' }}</li>
+              <li><b>Latitude:</b> {{ e.change_data.latitude if e.change_data.latitude is defined else '-' }}</li>
+              <li><b>Longitude:</b> {{ e.change_data.longitude if e.change_data.longitude is defined else '-' }}</li>
+              <li><b>Category:</b> {{ e.change_data.category if e.change_data.category is defined else '-' }}</li>
+          </ul>
+
+          {% if e.change_data.attachments is defined and e.change_data.attachments %}
+            <hr>
+            <h6>📷 Pending Images</h6>
+            <div class="d-flex flex-wrap gap-2">
+              {% for img in e.change_data.attachments %}
+                <img src="{{ url_for('static', filename='uploads/divisions/' ~ (e.change_data.division or '') ~ '/' ~ img) }}"
+                     class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;" alt="project image">
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="text-muted">No images attached.</p>
+          {% endif %}
+
+          <!-- Progress -->
+          <hr>
+<h6>Progress</h6>
+
+{% if e.change_data.progress is defined %}
+    {% for section, tasks in e.change_data.progress.items() %}
+
+        <div class="mb-3">
+            <b>{{ section }}</b>
+            <div class="card p-2 shadow-sm">
+
+                {% for task, checked in tasks.items() %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox"
+                               {{ 'checked' if checked in [true, 'true', 1, '1'] else '' }} disabled>
+                        <label class="form-check-label">{{ task }}</label>
+                    </div>
+                {% endfor %}
+
+            </div>
+        </div>
+    {% endfor %}
+{% else %}
+    <p class="text-muted">No progress data available.</p>
+{% endif %}
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
 {% block scripts %}
 <script>
-  // ✅ Correct session key from Flask login
-  const userRole = "{{ session.get('user_role', '')|lower }}".trim();
+const userRole = "{{ session.get('user_role', '')|lower }}".trim();
 
-
-  function checkRights(action, pendingId){
-      if(userRole !== 'admin'){
-          // ❌ Non-admin user alert
-          alert("You are not allowed to approve or reject edits.");
-          return; // stop further action
-      }
-
-      // ✅ Admin users workflow
-      if(action === 'approve'){
-          if(confirm("Are you sure you want to approve this edit?")){
-              window.location.href = `/approve_edit/${pendingId}`;
-          }
-      } else if(action === 'reject'){
-          if(confirm("Are you sure you want to reject this edit?")){
-              window.location.href = `/reject_edit/${pendingId}`;
-          }
-      }
-  }
-
-  // 🔹 Optional: Debug user role
-  // console.log("Current user role:", userRole);
+function checkRights(action, pendingId){
+    if(userRole !== 'admin'){
+        alert("You are not allowed to approve or reject edits.");
+        return;
+    }
+    if(action === 'approve'){
+        if(confirm("Are you sure you want to approve this edit?")){
+            window.location.href = `/approve_edit/${pendingId}`;
+        }
+    } else if(action === 'reject'){
+        if(confirm("Are you sure you want to reject this edit?")){
+            window.location.href = `/reject_edit/${pendingId}`;
+        }
+    }
+}
 </script>
 {% endblock %}
 {% endblock %}
