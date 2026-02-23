@@ -70,7 +70,7 @@
   <!-- Top Cards -->
   <div class="row g-3 mb-4 mt-n2">
     <!-- Total -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md">
       <div class="card border-0 shadow-lg text-center h-100" style="background:linear-gradient(135deg,#667eea,#764ba2)">
         <div class="card-body text-white p-3 d-flex align-items-center">
           <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-building fs-4 text-primary"></i></div>
@@ -83,33 +83,39 @@
     </div>
 
     <!-- Functional -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md">
       <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Functional" style="background:linear-gradient(135deg,#11998e,#38ef7d)">
         <div class="card-body text-white d-flex align-items-center p-3">
           <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-check-circle fs-4 text-success"></i></div>
           <div class="d-flex flex-column">
             <h4 class="fw-bold mb-1" id="functionalProjects">{{ functional_projects }}</h4>
             <p class="mb-0 small">Functional</p>
+              <!-- New Lines -->
+            <small class="mb-0">PSPA: <strong id="functionalPspa">{{ functional_pspa }}</strong></small>
+            <small class="mb-0">Revamped: <strong id="functionalRevamped">{{ functional_revamped }}</strong></small>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Dysfunctional -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md">
       <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Dysfunctional" style="background:linear-gradient(135deg,#f46b45,#eea849)">
         <div class="card-body text-white d-flex align-items-center p-3">
           <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-arrow-clockwise fs-4 text-warning"></i></div>
           <div class="d-flex flex-column">
             <h4 class="fw-bold mb-1" id="dysfunctionalProjects">{{ dysfunctional_projects }}</h4>
             <p class="mb-0 small">Dysfunctional</p>
+              <!-- New Lines -->
+            <small class="mb-0">PSPA: <strong id="dysfunctionalPspa">{{ dysfunctional_pspa }}</strong></small>
+            <small class="mb-0">Revamped: <strong id="dysfunctionalRevamped">{{ dysfunctional_revamped }}</strong></small>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Partially Functional -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md">
       <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Partially Functional" style="background:linear-gradient(135deg,#f46b45,#49a6ee)">
         <div class="card-body text-white d-flex align-items-center p-3">
           <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-hourglass-split fs-4 text-secondary"></i></div>
@@ -122,26 +128,13 @@
     </div>
 
     <!-- Strandard Asset -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-md">
       <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Strandard Asset" style="background:linear-gradient(135deg,#f46b45,#8049ee)">
         <div class="card-body text-white d-flex align-items-center p-3">
           <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-tools fs-4 text-warning"></i></div>
           <div class="d-flex flex-column">
             <h4 class="fw-bold mb-1" id="strandardAssetProjects">{{ strandard_asset_projects }}</h4>
-            <p class="mb-0 small">Strandard Asset</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Inspected -->
-    <div class="col-6 col-md-2">
-      <div class="card border-0 shadow-lg text-center h-100 project-card" data-status="Inspected" style="background:linear-gradient(135deg,#8e2de2,#4a00e0)">
-        <div class="card-body text-white d-flex align-items-center p-3">
-          <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3"><i class="bi bi-pause-circle fs-4 text-secondary"></i></div>
-          <div class="d-flex flex-column">
-            <h4 class="fw-bold mb-1" id="inspectedProjects">{{ inspected_projects }}</h4>
-            <p class="mb-0 small">Inspected</p>
+            <p class="mb-0 small">Strandard Asset (PSPA)</p>
           </div>
         </div>
       </div>
@@ -152,9 +145,19 @@
 <!-- Second Row - Type Summary Cards -->
 <div class="row g-3 mb-4">
 
+  <!-- Inspected -->
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="card border-0 shadow-lg text-center" data-status="Inspected" style="background:linear-gradient(135deg,#8e2de2,#4a00e0)">
+        <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+          <h4 class="fw-bold mb-1" id="inspectedProjects">{{ inspected_projects }}</h4>
+          <p class="mb-0 small">Inspected</p>
+        </div>
+      </div>
+    </div>
+
   <!-- MF (Changed) -->
   <div class="col-6 col-md-4 col-lg-2">
-    <div class="card border-0 shadow-lg text-center h-100"
+    <div class="card border-0 shadow-lg text-center"
          style="background:linear-gradient(135deg,#00b09b,#96c93d);">
       <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
         <h4 class="fw-bold mb-1" id="mfCount">{{ mf }}</h4>
@@ -165,7 +168,7 @@
 
   <!-- RO (Unchanged) -->
   <div class="col-6 col-md-4 col-lg-2">
-    <div class="card border-0 shadow-lg text-center h-100"
+    <div class="card border-0 shadow-lg text-center"
          style="background:linear-gradient(135deg,#36b9cc,#3a7bd5);">
       <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
         <h4 class="fw-bold mb-1" id="roCount">{{ ro }}</h4>
@@ -176,7 +179,7 @@
 
   <!-- UF (Unchanged) -->
   <div class="col-6 col-md-4 col-lg-2">
-    <div class="card border-0 shadow-lg text-center h-100"
+    <div class="card border-0 shadow-lg text-center"
          style="background:linear-gradient(135deg,#f6c23e,#f7971e);">
       <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
         <h4 class="fw-bold mb-1" id="ufCount">{{ uf }}</h4>
@@ -186,19 +189,19 @@
   </div>
 
   <!-- Legacy Plant (Changed) -->
-  <div class="col-6 col-md-4 col-lg-2">
-    <div class="card border-0 shadow-lg text-center h-100"
+  <!-- <div class="col-6 col-md-4 col-lg-2">
+    <div class="card border-0 shadow-lg text-center"
          style="background:linear-gradient(135deg,#fc5c7d,#6a82fb);">
       <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
         <h4 class="fw-bold mb-1" id="legacyPlantCount">{{ legacy_plant }}</h4>
         <p class="mb-0 small">Legacy Plant</p>
       </div>
     </div>
-  </div>
+  </div> -->
 
   <!-- PSPA (Unchanged) -->
   <div class="col-6 col-md-4 col-lg-2">
-    <div class="card border-0 shadow-lg text-center h-100"
+    <div class="card border-0 shadow-lg text-center"
          style="background:linear-gradient(135deg,#36d1dc,#5b86e5);">
       <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
         <h4 class="fw-bold mb-1" id="pspaCount">{{ pspa }}</h4>
@@ -209,7 +212,7 @@
 
   <!-- Revamped (Changed) -->
   <div class="col-6 col-md-4 col-lg-2">
-    <div class="card border-0 shadow-lg text-center h-100"
+    <div class="card border-0 shadow-lg text-center"
          style="background:linear-gradient(135deg,#ff9966,#ff5e62);">
       <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
         <h4 class="fw-bold mb-1" id="revampedCount">{{ revamped }}</h4>
@@ -366,7 +369,9 @@ function showMarkers(list = projects){
     const lng = parseFloat(p.longitude);
     if(isNaN(lat) || isNaN(lng)) return;
 
-    const color = status === 1 ? "green" : "red";
+    const color = status === 1 
+  ? "rgba(0, 0, 255, 0.8)"   // blue with 80% opacity
+  : "rgba(255, 0, 0, 0.8)";  // red with 80% opacity
     const statusText = status === 1 ? "Functional" : "Dysfunctional";
 
     const inspected = (p.is_inspected === 1 || p.is_inspected === true || p.is_inspected === "1");
@@ -374,9 +379,10 @@ function showMarkers(list = projects){
     const inspectedAt = p.inspection_at ? `<br><b>Inspected at:</b> ${new Date(p.inspection_at).toISOString().split("T")[0]}` : "";
 
     const imgs = [p.image_1, p.image_2, p.image_3].filter(u => u && String(u).trim() !== "");
+    const insDate = p.inspection_at ? new Date(p.inspection_at).toISOString().slice(0, 10) : "";
     const imagesHtml = imgs.length ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
       ${imgs.map(u => {
-        const prox = `/kobo_image?url=${encodeURIComponent(u)}`;
+        const prox = `/kobo_image?url=${encodeURIComponent(u)}`+`&lat=${encodeURIComponent(lat)}`+`&lng=${encodeURIComponent(lng)}`+`&inspection_at=${encodeURIComponent(insDate)}`+`&v=7`; // cache buster
         return `<a href="${prox}" target="_blank" rel="noopener">
                   <img src="${prox}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #ddd;" />
                 </a>`;
@@ -393,11 +399,11 @@ function showMarkers(list = projects){
 
 // 4️⃣ Top Cards Filter by Status
 document.querySelectorAll('.project-card[data-status]').forEach(card=>{
-  card.addEventListener('click', ()=>{
+  card.addEventListener('click',()=>{
     const status = card.getAttribute('data-status').toLowerCase();
     document.querySelectorAll('.project-card[data-status]').forEach(c=>c.classList.remove('active-filter'));
     card.classList.add('active-filter');
-    const filtered = projects.filter(p => (p.plant_status_str||"").toLowerCase()===status);
+    const filtered = projects.filter(p=>(p.plant_status_str||"").toLowerCase()===status);
     showMarkers(filtered);
   });
 });
@@ -414,19 +420,25 @@ function updateCounts(){
     .then(r=>r.json()).then(data=>{
       document.getElementById("totalProjects").innerText=data.total||0;
       document.getElementById("functionalProjects").innerText=data.functional||0;
+      document.getElementById("functionalPspa").innerText=data.functional_pspa||0;
+      document.getElementById("functionalRevamped").innerText=data.functional_revamped||0;
       document.getElementById("dysfunctionalProjects").innerText=data.dysfunctional||0;
+      document.getElementById("dysfunctionalPspa").innerText=data.dysfunctional_pspa||0;
+      document.getElementById("dysfunctionalRevamped").innerText=data.dysfunctional_revamped||0;
       document.getElementById("partiallyFunctionalProjects").innerText=data.partially_functional||0;
       document.getElementById("strandardAssetProjects").innerText=data.strandard_asset||0;
       document.getElementById("inspectedProjects").innerText=data.inspected||0;
       document.getElementById("mfCount").innerText=data.mf||0;
       document.getElementById("roCount").innerText=data.ro||0;
       document.getElementById("ufCount").innerText=data.uf||0;
-      document.getElementById("legacyPlantCount").innerText=data.legacy_plant||0;
+      // document.getElementById("legacyPlantCount").innerText=data.legacy_plant||0;
       document.getElementById("pspaCount").innerText=data.pspa||0;
       document.getElementById("revampedCount").innerText=data.revamped||0;
     });
   const filtered = projects.filter(p=>(!z||p.zone_id==z)&&(!d||p.division_id==d)&&(!di||p.district_id==di)&&(!t||p.tehsil_id==t));
   showMarkers(filtered);
+
+  // NEW: refresh paginated list with same filters
   loadSites(1);
 }
 
@@ -535,6 +547,45 @@ fetch("/db/zones").then(r=>r.json()).then(data=>{
   data.forEach(z=>zoneSelect.innerHTML+=`<option value="${z.id}">${z.name}</option>`);
   updateCounts();
 });
+
+// Zone → Division
+zoneSelect.addEventListener("change",()=>{
+  divisionSelect.innerHTML='<option value="">Loading...</option>'; districtSelect.innerHTML='<option value="">Select District</option>'; tehsilSelect.innerHTML='<option value="">Select Tehsil</option>';
+  if(!zoneSelect.value){ divisionSelect.innerHTML='<option value="">Select Division</option>'; updateCounts(); return;}
+  fetch(`/db/divisions/${zoneSelect.value}`).then(r=>r.json()).then(data=>{
+    divisionSelect.innerHTML='<option value="">Select Division</option>';
+    data.forEach(d=>divisionSelect.innerHTML+=`<option value="${d.id}">${d.name}</option>`);
+    updateCounts();
+  });
+  updateCounts();
+});
+
+// Division → District
+divisionSelect.addEventListener("change",()=>{
+  districtSelect.innerHTML='<option value="">Loading...</option>'; tehsilSelect.innerHTML='<option value="">Select Tehsil</option>';
+  if(!divisionSelect.value){ districtSelect.innerHTML='<option value="">Select District</option>'; updateCounts(); return;}
+  fetch(`/db/districts/${divisionSelect.value}`).then(r=>r.json()).then(data=>{
+    districtSelect.innerHTML='<option value="">Select District</option>';
+    data.forEach(d=>districtSelect.innerHTML+=`<option value="${d.id}">${d.name}</option>`);
+    updateCounts();
+  });
+  updateCounts();
+});
+
+// District → Tehsil
+districtSelect.addEventListener("change",()=>{
+  tehsilSelect.innerHTML='<option value="">Loading...</option>';
+  if(!districtSelect.value){ tehsilSelect.innerHTML='<option value="">Select Tehsil</option>'; updateCounts(); return;}
+  fetch(`/db/tehsils/${districtSelect.value}`).then(r=>r.json()).then(data=>{
+    tehsilSelect.innerHTML='<option value="">Select Tehsil</option>';
+    data.forEach(t=>tehsilSelect.innerHTML+=`<option value="${t.id}">${t.name}</option>`);
+    updateCounts();
+  });
+  updateCounts();
+});
+
+// Tehsil → Counts
+tehsilSelect.addEventListener("change", updateCounts);
 
 // 9️⃣ Dropdown Change Events
 zoneSelect.addEventListener("change",()=>{ updateCounts(); });
