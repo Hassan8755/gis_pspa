@@ -188,8 +188,9 @@
         <div class="row" id="existingImages">
         {% for img in project.attachments_list %}
           <div class="col-md-3 text-center mb-3 existing-image">
-            <img src="{{ url_for('static', filename='uploads/divisions/' ~ project.division ~ '/' ~ img) }}"
-                 class="img-fluid rounded shadow-sm mb-2" style="height:120px; object-fit:cover;">
+            <img src="{{ url_for('static', filename='uploads/divisions/' ~ project.division|lower ~ '/' ~ img) }}"
+             class="img-fluid rounded shadow-sm mb-2" style="height:120px; object-fit:cover;">
+
           </div>
         {% endfor %}
         </div>

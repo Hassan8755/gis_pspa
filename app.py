@@ -4047,7 +4047,9 @@ def save_project_update(project_id):
             ALLOWED_EXT = {"jpg", "jpeg", "png"}
             
             division = update_data.get("division") or project.get("division")
-            upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
+            division_folder = safe_folder_name(division)  # ✅ DG Khan space ke sath rahega
+
+            upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division_folder)
             os.makedirs(upload_folder, exist_ok=True)
             
             existing_images = json.loads(project.get("attachments") or "[]")
@@ -4631,6 +4633,7 @@ def project_detail(id):
 
         # Prepend folder path if division is provided
         if division:
+            division = division.lower().replace(" ", "_")
             files = [f"uploads/divisions/{division}/{f}" for f in files]
 
         return files

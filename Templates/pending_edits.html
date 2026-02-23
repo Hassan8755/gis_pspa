@@ -143,8 +143,9 @@ button:focus, .btn:focus {
             <h6>📷 Pending Images</h6>
             <div class="d-flex flex-wrap gap-2">
               {% for img in e.change_data.attachments %}
-                <img src="{{ url_for('static', filename='uploads/divisions/' ~ (e.change_data.division or '') ~ '/' ~ img) }}"
-                     class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;" alt="project image">
+                <img src="{{ url_for('static', filename='uploads/divisions/' ~ (e.change_data.division or '')|lower ~ '/' ~ img) }}"
+                class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;" alt="project image">
+
               {% endfor %}
             </div>
           {% else %}

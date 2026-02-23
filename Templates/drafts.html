@@ -11,8 +11,7 @@
 const VALID_DB_FIELDS = [
   "project_id","plant_type","latitude","longitude",
   "district_name","tehsil_name","project_name",
-  "category",
-  "progress",
+  "category","progress",
 
   // Cluster
   "cluster_civil_1","cluster_civil_2","cluster_civil_3","cluster_civil_4",
@@ -21,20 +20,54 @@ const VALID_DB_FIELDS = [
   "cluster_pipeline_1","cluster_pipeline_2","cluster_pipeline_3",
   "cluster_markaz_1","cluster_markaz_2","cluster_markaz_3","cluster_markaz_4",
   "cluster_markaz_5","cluster_markaz_6","cluster_markaz_7","cluster_markaz_8",
-  "cluster_electricity_1","cluster_electricity_2","cluster_electricity_3",
+  "cluster_electricity_1","cluster_electricity_2","cluster_electricity_3","cluster_electricity_4",
   "cluster_commissioning",
+
   // Standalone
   "civil_work_1","civil_work_2","civil_work_3","civil_work_4",
   "civil_work_5","civil_work_6","civil_work_7","civil_work_8",
-  "electricity_1","electricity_2","electricity_3",
+  "electricity_1","electricity_2","electricity_3","electricity_4",
   "fp_1","fp_2",
   "solar_1","solar_2","solar_3",
   "commissioned"
 ];
 
+// ======================= HELPERS =========================
+function buildImagesHtml(images) {
+  // supports: images as OBJECT {image1,image2,image3} OR ARRAY [...]
+  let html = "";
+
+  // ✅ Slot-wise (object)
+  if (images && typeof images === "object" && !Array.isArray(images)) {
+    const slots = ["image1","image2","image3"];
+    html = slots.map((slot) => {
+      const img = images[slot];
+      if (!img) return "";
+      return `<img src="${img}" style="height:60px; margin-right:6px; border-radius:6px; border:1px solid #ddd;">`;
+    }).join("");
+    return html;
+  }
+
+  // ✅ Array support (old)
+  if (Array.isArray(images)) {
+    html = images.map((img) =>
+      `<img src="${img}" style="height:60px; margin-right:6px; border-radius:6px; border:1px solid #ddd;">`
+    ).join("");
+    return html;
+  }
+
+  return "";
+}
+
+async function dataUrlToBlob(dataUrl){
+  const res = await fetch(dataUrl);
+  return await res.blob();
+}
+
 // ======================= RENDER DRAFT LIST ======================
 const list = document.getElementById("draftList");
-// ======================= RENDER DRAFT LIST ======================
+list.innerHTML = "";
+
 Object.keys(localStorage).forEach(key => {
   if (!key.startsWith("draft_project_")) return;
 
@@ -44,22 +77,19 @@ Object.keys(localStorage).forEach(key => {
   const li = document.createElement("li");
   li.className = "list-group-item mb-2";
 
-  let imagesHtml = "";
-  if (Array.isArray(data.images)) {
-    imagesHtml = data.images.map((img, i) => 
-      `<img src="${img}" style="height:60px; margin-right:5px;">`
-    ).join(" ");
-  }
+  const imagesHtml = buildImagesHtml(data.images);
 
   li.innerHTML = `
     <div>
-      <b>Project ID:</b> ${data.project_id} <br>
+      <b>Project ID:</b> ${data.project_id || "N/A"} <br>
       <b>District:</b> ${data.district_name || "N/A"} <br>
       <b>Tehsil:</b> ${data.tehsil_name || "N/A"} <br>
       <b>Site Name:</b> ${data.project_name || "N/A"} <br>
       <small class="text-muted">(${data.saved_at || ""})</small>
-      <div class="mt-2">${imagesHtml}</div>
+
+      <div class="mt-2">${imagesHtml || `<span class="text-muted">No images in draft</span>`}</div>
     </div>
+
     <div class="mt-2">
       <button class="btn btn-primary btn-sm sendDraftBtn" data-key="${key}">
         🚀 Send to Server
@@ -78,63 +108,78 @@ document.querySelectorAll(".sendDraftBtn").forEach(btn => {
   });
 });
 
-
 // ======================= SEND DRAFT =============================
 async function sendDraft(key) {
   const data = JSON.parse(localStorage.getItem(key));
   if (!data) return alert("Draft not found");
 
+  if(!data.project_id){
+    return alert("❌ Draft project_id missing");
+  }
+
   const formData = new FormData();
 
   // ---------------- Append only DB-valid fields ----------------
-  // ---------------- Append only DB-valid fields with correct DB keys ----------------
-for (const k of VALID_DB_FIELDS) {
+  for (const k of VALID_DB_FIELDS) {
     let value = data[k];
 
-    // Map frontend names to backend DB JSON keys
-    if (k === "district_name") value = data.district_name;
-    if (k === "tehsil_name") value = data.tehsil_name;
-    if (k === "project_name") value = data.project_name;
+    if (value === undefined) continue;
 
-    if (value !== undefined) {
+    if (k === "district_name") formData.append("district", value);
+    else if (k === "tehsil_name") formData.append("tehsil", value);
+    else if (k === "project_name") formData.append("name", value);
+    else if (k === "progress") formData.append("progress", JSON.stringify(value));
+    else formData.append(k, value);
+  }
 
-    if (k === "district_name")
-        formData.append("district", value);
+  // ---------------- Append images (OBJECT + ARRAY both) ----------------
+  // ✅ Preferred: slot-wise image1,image2,image3
+  if (data.images && typeof data.images === "object" && !Array.isArray(data.images)) {
+    const slots = ["image1","image2","image3"];
 
-    else if (k === "tehsil_name")
-        formData.append("tehsil", value);
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const imgData = data.images[slot];
+      if (!imgData) continue;
 
-    else if (k === "project_name")
-        formData.append("name", value);
+      // imgData should be dataURL (base64)
+      if (imgData.startsWith("data:")) {
+        const blob = await dataUrlToBlob(imgData);
 
-    else if (k === "progress")
-        formData.append("progress", JSON.stringify(value));
+        // send as slot field (image1,image2,image3)
+        formData.append(slot, blob, `draft_${data.project_id}_${slot}.jpg`);
 
-    else
-        formData.append(k, value);
-}
+        // OPTIONAL: also send in "images" array for backward compatibility
+        formData.append("images", blob, `draft_${data.project_id}_${i+1}.jpg`);
+      }
+    }
+  }
 
-}
-
-
-  // ---------------- Append images ----------------
+  // ✅ Old support: images as ARRAY
   if (Array.isArray(data.images)) {
-    await Promise.all(data.images.map(async (img, i) => {
+    for (let i = 0; i < data.images.length; i++) {
+      const img = data.images[i];
+      if (!img) continue;
+
       let blob;
       if (img.startsWith("data:")) {
-        const res = await fetch(img);
-        blob = await res.blob();
+        blob = await dataUrlToBlob(img);
       } else if (img.startsWith("/static/") || img.startsWith("http")) {
         const res = await fetch(img);
         blob = await res.blob();
       }
+
       if (blob) formData.append("images", blob, `pending_${data.project_id}_${i+1}.jpg`);
-    }));
+    }
   }
 
   // ---------------- Send to server ----------------
   try {
-    const res = await fetch(`/send_draft/${data.project_id}`, { method: "POST", body: formData });
+    const res = await fetch(`/send_draft/${data.project_id}`, {
+      method: "POST",
+      body: formData
+    });
+
     const result = await res.json();
 
     if (result.success) {
@@ -148,14 +193,5 @@ for (const k of VALID_DB_FIELDS) {
     alert("❌ Error sending draft: " + err);
   }
 }
-
-// ======================= BUTTON LISTENERS ======================
-document.querySelectorAll(".sendDraftBtn").forEach(btn => {
-  btn.addEventListener("click", async () => {
-    const key = btn.dataset.key;
-    await sendDraft(key);
-  });
-});
-
 </script>
 {% endblock %}
