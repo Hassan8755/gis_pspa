@@ -732,13 +732,13 @@ def admin_dashboard2():
         cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='UF'")
         uf = cur.fetchone()["total"]
 
-        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='Legacy Plant'")
-        legacy_plant = cur.fetchone()["total"]
+        # cur.execute("SELECT COUNT(*) AS total FROM site WHERE category='Legacy Plant'")
+        # legacy_plant = cur.fetchone()["total"]
 
-        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='PSPA'")
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE category IN ('PSPA', 'Legacy Plant')")
         pspa = cur.fetchone()["total"]
 
-        cur.execute("SELECT COUNT(*) AS total FROM site WHERE plant_type='Revamped'")
+        cur.execute("SELECT COUNT(*) AS total FROM site WHERE category='Revamped'")
         revamped = cur.fetchone()["total"]
         
         # ------------------ Cancelled List ------------------
@@ -753,7 +753,7 @@ def admin_dashboard2():
         cur.execute("""
             SELECT
                 s.id, s.name, s.zone_id, s.division_id, s.district_id, s.tehsil_id,
-                s.latitude, s.longitude, s.plant_type, s.plant_status,
+                s.latitude, s.longitude, s.plant_type, s.code, s.plant_status,
 
                 -- latest inspection fields (nullable)
                 i.inspection_at,
@@ -957,7 +957,7 @@ def admin_dashboard2():
     mf=mf,
     ro=ro,
     uf=uf,
-    legacy_plant=legacy_plant,
+    # legacy_plant=legacy_plant,
     pspa=pspa,
     revamped=revamped,
     
@@ -1012,9 +1012,25 @@ def api_site_counts():
         cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=1 {where_clause}", params)
         functional = cur.fetchone()["total"]
 
+        # Functional PSPA
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=1 AND category IN ('PSPA', 'Legacy Plant') {where_clause}", params)
+        functional_pspa = cur.fetchone()["total"]
+
+        # Functional Revamped
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=1 AND category = 'Revamped' {where_clause}", params)
+        functional_revamped = cur.fetchone()["total"]
+
         # Dysfunctional
         cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=0 {where_clause}", params)
         dysfunctional = cur.fetchone()["total"]
+
+        # Dysfunctional PSPA
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=0 AND category IN ('PSPA', 'Legacy Plant') {where_clause}", params)
+        dysfunctional_pspa = cur.fetchone()["total"]
+
+        # Dysfunctional Revamped
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=0 AND category = 'Revamped' {where_clause}", params)
+        dysfunctional_revamped = cur.fetchone()["total"]
 
         # Partially Functional
         cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=2 {where_clause}", params)
@@ -1040,12 +1056,12 @@ def api_site_counts():
         cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_type='UF' {where_clause}", params)
         uf = cur.fetchone()["total"]
 
-        # Legacy Plant
-        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category='Legacy Plant' {where_clause}", params)
-        legacy_plant = cur.fetchone()["total"]
+        # # Legacy Plant
+        # cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category='Legacy Plant' {where_clause}", params)
+        # legacy_plant = cur.fetchone()["total"]
 
         # PSPA
-        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category='PSPA' {where_clause}", params)
+        cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE category IN ('PSPA', 'Legacy Plant') {where_clause}", params)
         pspa = cur.fetchone()["total"]
 
         # Revamped
@@ -1055,43 +1071,167 @@ def api_site_counts():
         return jsonify({
             "total": total,
             "functional": functional,
+            "functional_pspa": functional_pspa,
+            "functional_revamped": functional_revamped,
             "dysfunctional": dysfunctional,
+            "dysfunctional_pspa": dysfunctional_pspa,
+            "dysfunctional_revamped": dysfunctional_revamped,
             "partially_functional": partially_functional,
             "strandard_asset": strandard_asset,
             "inspected": inspected,
             "mf": mf,
             "ro": ro,
             "uf": uf,
-            "legacy_plant": legacy_plant,
+            # "legacy_plant": legacy_plant,
             "pspa": pspa,
             "revamped": revamped
         })
     finally:
         cur.close()
         conn.close()
-# KOBO TOKEN
-# new dashbord code flask main start here
-KOBO_TOKEN = "655d3f4a81f57a77da5f6aaf18e43480c33f4e67"  # move to config later
+
+# KOBO TOKEN (move to env/config later)
+KOBO_TOKEN = "655d3f4a81f57a77da5f6aaf18e43480c33f4e67"
+
+def load_windows_font(size: int):
+    """
+    Force a scalable TTF font from Windows Fonts folder.
+    """
+    win_fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    candidates = [
+        os.path.join(win_fonts, "arialbd.ttf"),   # Arial Bold
+        os.path.join(win_fonts, "arial.ttf"),     # Arial
+        os.path.join(win_fonts, "seguisb.ttf"),   # Segoe UI Semibold
+        os.path.join(win_fonts, "segoeuib.ttf"),  # Segoe UI Bold (some systems)
+        os.path.join(win_fonts, "segoeui.ttf"),   # Segoe UI
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    # If none found, DO NOT silently fallback (otherwise text won't scale)
+    raise RuntimeError(f"No Windows TTF font found in: {win_fonts}")
+
+def date_only(s: str) -> str:
+    if not s:
+        return ""
+    s = str(s).strip()
+    # hard cut ISO date part
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        return s[:10]
+    if "T" in s:
+        return s.split("T", 1)[0]
+    if " " in s:
+        return s.split(" ", 1)[0]
+    return s
 
 @app.route("/kobo_image")
 def kobo_image():
     url = request.args.get("url")
+    lat = request.args.get("lat")
+    lng = request.args.get("lng")
+    inspection_at = request.args.get("inspection_at")
+
     if not url:
         return "Missing URL", 400
 
-    headers = {
-        "Authorization": f"Token {KOBO_TOKEN}"
-    }
+    headers = {"Authorization": f"Token {KOBO_TOKEN}"}
 
     try:
-        r = requests.get(url, headers=headers, stream=True)
+        r = requests.get(url, headers=headers, timeout=20)
         if r.status_code != 200:
             return f"Error: {r.status_code}", r.status_code
 
-        return Response(
-            r.content,
-            content_type=r.headers.get("Content-Type", "image/jpeg")
-        )
+        ct = r.headers.get("Content-Type", "image/jpeg")
+        original = r.content
+
+        # If no coords -> return original
+        if not lat or not lng:
+            resp = Response(original, content_type=ct)
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+
+        # Parse coords
+        try:
+            lat_f = float(lat)
+            lng_f = float(lng)
+        except ValueError:
+            resp = Response(original, content_type=ct)
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+
+        # DATE ONLY (no time)
+        ins_date = date_only(inspection_at)
+
+        lines = [
+            f"Lat: {lat_f:.6f}",
+            f"Lng: {lng_f:.6f}",
+        ]
+        if ins_date:
+            lines.append(f"Inspection: {ins_date}")
+
+        # Open image
+        img = Image.open(BytesIO(original)).convert("RGBA")
+        W, H = img.size
+
+        # 🔥 Make text *obviously* large
+        font_size = max(28, W // 18)
+        font = load_windows_font(font_size)
+
+        overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+
+        pad = max(20, font_size // 2)
+        line_spacing = max(10, font_size // 5)
+
+        # Measure box
+        max_w = 0
+        total_h = 0
+        for line in lines:
+            bbox = draw.textbbox((0, 0), line, font=font)
+            w = bbox[2] - bbox[0]
+            h = bbox[3] - bbox[1]
+            max_w = max(max_w, w)
+            total_h += h + line_spacing
+        total_h -= line_spacing
+
+        box_w = max_w + pad * 2
+        box_h = total_h + pad * 2
+
+        # Bottom-left placement
+        x0 = 30
+        y0 = H - box_h - 30
+        x1 = x0 + box_w
+        y1 = y0 + box_h
+
+        # Background box
+        try:
+            draw.rounded_rectangle((x0, y0, x1, y1), radius=24, fill=(0, 0, 0, 190))
+        except Exception:
+            draw.rectangle((x0, y0, x1, y1), fill=(0, 0, 0, 190))
+
+        # Draw text lines
+        y = y0 + pad
+        for line in lines:
+            draw.text((x0 + pad + 4, y + 4), line, font=font, fill=(0, 0, 0, 230))  # shadow
+            draw.text((x0 + pad, y), line, font=font, fill=(255, 255, 255, 255))    # main
+            bbox = draw.textbbox((0, 0), line, font=font)
+            y += (bbox[3] - bbox[1]) + line_spacing
+
+        out_img = Image.alpha_composite(img, overlay)
+
+        out = BytesIO()
+        ct_lower = (ct or "image/jpeg").lower()
+
+        if "png" in ct_lower:
+            out_img.save(out, format="PNG", optimize=True)
+            resp = Response(out.getvalue(), content_type="image/png")
+        else:
+            out_img.convert("RGB").save(out, format="JPEG", quality=92, optimize=True)
+            resp = Response(out.getvalue(), content_type="image/jpeg")
+
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
     except Exception as e:
         return str(e), 500
 
@@ -2412,15 +2552,7 @@ def pending_edits():
         cursor.close()
         conn.close()
 
-
-
-
-
-
-
-
-
-
+# Inject Pending Edits Count
 @app.context_processor
 def inject_pending_edits_count():
     try:
@@ -2435,10 +2567,7 @@ def inject_pending_edits_count():
     finally:
         cursor.close()
         conn.close()
-
     return dict(pending_edits_count=count)
-
-
 
 @app.route("/approve_edit/<int:pending_id>")
 def approve_edit(pending_id):
