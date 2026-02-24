@@ -266,51 +266,70 @@ load_dotenv()
 
 # ---------------- Admin Credentials ----------------
 # Read from environment variables
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
-ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
+# ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
+# ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
 
-# Fallback hardcoded credentials (for development/testing)
-if not ADMIN_USERNAME:
-    ADMIN_USERNAME = "admin"
-if not ADMIN_PASSWORD_HASH:
-    # Default password: 12345 (replace with strong password in production)
-    ADMIN_PASSWORD_HASH = generate_password_hash("gis@pspa")
+# # Fallback hardcoded credentials (for development/testing)
+# if not ADMIN_USERNAME:
+#     ADMIN_USERNAME = "admin"
+# if not ADMIN_PASSWORD_HASH:
+#     # Default password: 12345 (replace with strong password in production)
+#     ADMIN_PASSWORD_HASH = generate_password_hash("gis@pspa")
 
-# ---------------- Admin Session Tracker ----------------
-ACTIVE_ADMIN_SESSION = None  # will store UUID token
+# # ---------------- Admin Session Tracker ----------------
+# ACTIVE_ADMIN_SESSION = None  # will store UUID token
 
 # ---------------- Admin Login Route ----------------
+
+
+
+from functools import wraps
+
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if session.get("role") != "admin":
+            flash("Admin access required!", "danger")
+            return redirect(url_for("admin_login"))
+        return f(*args, **kwargs)
+    return wrapper
+def get_user_by_username(username):
+    conn = get_db_connection()   # 👈 yeh add karo
+    cur = conn.cursor(dictionary=True)  # dictionary=True important hai
+
+    cur.execute(
+        "SELECT id, username, password, role FROM users WHERE username = %s",
+        (username,)
+    )
+
+    user = cur.fetchone()
+
+    cur.close()
+    conn.close()
+
+    return user
 @app.route("/admin_login", methods=["GET", "POST"])
 def admin_login():
-    global ACTIVE_ADMIN_SESSION
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "").strip()
 
-        # Check credentials
-        if username == ADMIN_USERNAME and check_password_hash(ADMIN_PASSWORD_HASH, password):
+        user = get_user_by_username(username)
 
-            # Check if admin already logged in elsewhere
-            # if ACTIVE_ADMIN_SESSION:
-            #     flash("Admin is already logged in on another device/browser!", "danger")
-            #     return redirect(url_for("index"))
+        if user and user["role"] == "admin":
+            if check_password_hash(user["password"], password):
 
-            # Create unique session token
-            token = str(uuid.uuid4())
-            ACTIVE_ADMIN_SESSION = token
-            session["admin_token"] = token
+                session.clear()
 
-            # Set session variables
-            session["user_id"] = 0
-            session["username"] = ADMIN_USERNAME
-            session["user_role"] = "admin"
-            session["role"] = "admin"
-            session["permissions"] = ["all"]
-            session.permanent = True
+                session["user_id"] = user["id"]
+                session["username"] = user["username"]
+                session["role"] = "admin"
+                session["permissions"] = ["all"]
+                session.permanent = True
 
-            flash("Welcome Admin!", "success")
-            return redirect(url_for("admin_dashboard"))
+                flash("Welcome Admin!", "success")
+                return redirect(url_for("admin_dashboard"))
 
         flash("Invalid Admin credentials!", "danger")
 
@@ -423,10 +442,11 @@ def login():
 
 @app.route("/admin_dashboard")
 def admin_dashboard():
-    global ACTIVE_ADMIN_SESSION
+    # global ACTIVE_ADMIN_SESSION
 
     # ------------------ Login Check ------------------
-    user_role = session.get("user_role")
+    # user_role = session.get("user_role")
+    user_role = session.get("role")
     if not user_role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
@@ -434,11 +454,11 @@ def admin_dashboard():
     if user_role == "user":
         return redirect(url_for("update_project"))
 
-    if user_role == "admin":
-        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
-            session.clear()
-            flash("Admin session expired or active elsewhere!", "danger")
-            return redirect(url_for("admin_login"))
+    # if user_role == "admin":
+    #     if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+    #         session.clear()
+    #         flash("Admin session expired or active elsewhere!", "danger")
+    #         return redirect(url_for("admin_login"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -664,10 +684,11 @@ def admin_dashboard():
 
 @app.route("/admin_dashboard2")
 def admin_dashboard2():
-    global ACTIVE_ADMIN_SESSION
+    # global ACTIVE_ADMIN_SESSION
 
     # ------------------ Login Check ------------------
-    user_role = session.get("user_role")
+    # user_role = session.get("user_role")
+    user_role = session.get("role")
     if not user_role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
@@ -675,11 +696,11 @@ def admin_dashboard2():
     if user_role == "user":
         return redirect(url_for("update_project"))
 
-    if user_role == "admin":
-        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
-            session.clear()
-            flash("Admin session expired or active elsewhere!", "danger")
-            return redirect(url_for("admin_login"))
+    # if user_role == "admin":
+    #     if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+    #         session.clear()
+    #         flash("Admin session expired or active elsewhere!", "danger")
+    #         return redirect(url_for("admin_login"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -1623,17 +1644,21 @@ def package_progress_data():
 
 # --------------------- Logout ---------------------
 # --------------------- Logout ---------------------
+# @app.route("/logout")
+# def logout():
+#     global ACTIVE_ADMIN_SESSION
+
+#     # Clear admin global session only if same device
+#     if session.get("admin_token") == ACTIVE_ADMIN_SESSION:
+#         ACTIVE_ADMIN_SESSION = None
+
+#     session.clear()
+#     return redirect(url_for("index"))
 @app.route("/logout")
 def logout():
-    global ACTIVE_ADMIN_SESSION
-
-    # Clear admin global session only if same device
-    if session.get("admin_token") == ACTIVE_ADMIN_SESSION:
-        ACTIVE_ADMIN_SESSION = None
-
     session.clear()
+    flash("Logged out successfully!", "success")
     return redirect(url_for("index"))
-
 
 @app.route("/forgot_password", methods=["GET", "POST"])
 def forgot_password():
@@ -2345,6 +2370,7 @@ def edit_project(id):
 #         conn.close()
 
 #     return render_template("edit_project.html", project=project, user_role=user_role)
+
 @app.route("/pending_edits")
 def pending_edits():
     if not session.get("user_role"):
@@ -2354,8 +2380,42 @@ def pending_edits():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
+    # -------------------------------
+    # HELPERS
+    # -------------------------------
+    def to_bool(v):
+        if isinstance(v, bool):
+            return v
+        if v is None:
+            return False
+        if isinstance(v, (int, float)):
+            return v != 0
+        if isinstance(v, str):
+            s = v.strip().lower()
+            return s in ["true", "1", "on", "yes", "y", "checked", "done", "completed", "complete"]
+        return False
+
+    def normalize_progress(raw_progress):
+        # expected {section:{task:value}}
+        if isinstance(raw_progress, str):
+            try:
+                raw_progress = json.loads(raw_progress)
+            except Exception:
+                raw_progress = {}
+        if not isinstance(raw_progress, dict):
+            return {}
+
+        normalized = {}
+        for section, tasks in raw_progress.items():
+            if not isinstance(tasks, dict):
+                continue
+            normalized[section] = {}
+            for task, checked in tasks.items():
+                normalized[section][task] = to_bool(checked)
+        return normalized
+
     try:
-        # 🔹 Fetch pending edits
+        # ✅ ONLY pending table
         cursor.execute("""
             SELECT p.id, p.project_id, u.username AS editor_name,
                    p.change_data, p.created_at
@@ -2367,9 +2427,8 @@ def pending_edits():
         edits = cursor.fetchall()
 
         # -------------------------------
-        # DEFAULT PROGRESS STRUCTURES
+        # DEFAULT PROGRESS STRUCTURES (UI TEMPLATE)
         # -------------------------------
-
         default_standalone = {
             "Civil Work": {
                 "Site handed over to contractor": False,
@@ -2384,6 +2443,7 @@ def pending_edits():
             "Electricity": {
                 "Internal Electrification": False,
                 "Transformer": False,
+                "DN Applied": False,
                 "Provision of Meters": False
             },
             "FP Installation": {
@@ -2437,6 +2497,7 @@ def pending_edits():
             "Electrical – 5%": {
                 "Internal Electrification": False,
                 "Transformer": False,
+                "DN Applied": False,
                 "Meters": False
             },
             "Testing & Commissioning – 5%": {
@@ -2445,97 +2506,43 @@ def pending_edits():
         }
 
         # -------------------------------
-        # PROCESS EACH EDIT
+        # PROCESS EACH EDIT (ONLY change_data)
         # -------------------------------
-
         for e in edits:
-
-            # 🔹 Decode JSON safely
             try:
-                e['change_data'] = json.loads(e['change_data']) if e['change_data'] else {}
+                e["change_data"] = json.loads(e["change_data"]) if e["change_data"] else {}
             except Exception as err:
                 print(f"JSON decode error ({e['id']}):", err)
-                e['change_data'] = {}
+                e["change_data"] = {}
 
-            cd = e['change_data']
+            cd = e["change_data"]
 
-            # 🔹 Safe defaults
-            cd['district'] = cd.get('district', 'N/A')
-            cd['tehsil'] = cd.get('tehsil', 'N/A')
-            cd['name'] = cd.get('name', 'N/A')
-            e['editor_name'] = e['editor_name'] or "Unknown"
+            # safe defaults
+            e["editor_name"] = e["editor_name"] or "Unknown"
+            cd["district"] = cd.get("district", "N/A")
+            cd["tehsil"] = cd.get("tehsil", "N/A")
+            cd["name"] = cd.get("name", "N/A")
 
-            # --------------------------------
-            # AUTO DETECT PROJECT TYPE
-            # --------------------------------
-
+            # project type ONLY from pending change_data
             category = str(cd.get("category", "")).lower()
-
             if "cluster" in category:
-                project_type = "cluster"
                 default_template = default_cluster
+                cd["progress_type"] = "cluster"
             else:
-                project_type = "standalone"
                 default_template = default_standalone
+                cd["progress_type"] = "standalone"
 
-            cd['progress_type'] = project_type
+            # normalize progress from pending
+            normalized_progress = normalize_progress(cd.get("progress", {}))
 
-            # --------------------------------
-            # NORMALIZE EXISTING PROGRESS
-            # --------------------------------
-
-            # 🔹 Ensure progress is always a dict
-            raw_progress = cd.get("progress", {})
-            if isinstance(raw_progress, str):
-                try:
-                    raw_progress = json.loads(raw_progress)
-                except Exception:
-                    raw_progress = {}
-            elif not isinstance(raw_progress, dict):
-                raw_progress = {}
-            
-            normalized_progress = {}
-            
-            for section, tasks in raw_progress.items():
-                if not isinstance(tasks, dict):
-                    continue
-                normalized_tasks = {}
-                for task, checked in tasks.items():
-                    if isinstance(checked, bool):
-                        normalized_tasks[task] = checked
-                    elif isinstance(checked, str):
-                        normalized_tasks[task] = checked.lower() in ["true", "1", "on"]
-                    elif isinstance(checked, int):
-                        normalized_tasks[task] = checked != 0
-                    else:
-                        normalized_tasks[task] = False
-                normalized_progress[section] = normalized_tasks
-
-
-            # --------------------------------
-            # APPLY CORRECT DEFAULT TEMPLATE
-            # --------------------------------
-
+            # apply template (ke missing keys bhi show hon)
             final_progress = {}
-
             for section, tasks in default_template.items():
-
                 final_progress.setdefault(section, {})
-
                 for task, default_val in tasks.items():
+                    final_progress[section][task] = normalized_progress.get(section, {}).get(task, default_val)
 
-                    final_progress[section][task] = (
-                        normalized_progress
-                        .get(section, {})
-                        .get(task, default_val)
-                    )
-
-            cd['progress'] = final_progress
-
-            # 🔥 Debug (optional)
-            # print("DEBUG:", category, "=>", project_type)
-
-        # -------------------------------
+            cd["progress"] = final_progress
 
         return render_template(
             "pending_edits.html",
@@ -2551,6 +2558,7 @@ def pending_edits():
     finally:
         cursor.close()
         conn.close()
+
 
 # Inject Pending Edits Count
 @app.context_processor
