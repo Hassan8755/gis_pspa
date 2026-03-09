@@ -6,41 +6,58 @@ console.log("main.js loaded successfully!");
 
 // ===============================
 // Service Worker registration
+// (SW works only on https OR localhost)
 // ===============================
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/service-worker.js")
-    .then((reg) => {
-      console.log("Service Worker registered:", reg.scope);
-    })
-    .catch((err) => {
-      console.log("Service Worker registration failed:", err);
-    });
+  const isLocalhost =
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1";
+
+  if (location.protocol === "https:" || isLocalhost) {
+    navigator.serviceWorker.register("/service-worker.js")
+      .then((reg) => console.log("Service Worker registered:", reg.scope))
+      .catch((err) => console.log("Service Worker registration failed:", err));
+  } else {
+    console.warn("⚠️ Service worker skipped (needs https or localhost)");
+  }
 }
 
 // ===============================
 // PWA install prompt handling
 // ===============================
-let deferredPrompt;
+let deferredPrompt = null;
 
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault(); // Prevent automatic prompt
   deferredPrompt = e;
+
   console.log("PWA install available");
 
   const installBtn = document.getElementById("installBtn");
-  if (installBtn) {
-    installBtn.style.display = "block"; // Show button
+  if (!installBtn) return;
 
-    installBtn.addEventListener("click", async () => {
-      installBtn.style.display = "none"; // Hide button
-      deferredPrompt.prompt(); // Show install prompt
+  installBtn.style.display = "block";
 
-      const { outcome } = await deferredPrompt.userChoice;
-      console.log("User response to install:", outcome);
+  // ✅ Avoid multiple click handlers if event fires again
+  installBtn.onclick = async () => {
+    if (!deferredPrompt) return;
 
-      deferredPrompt = null; // Clear saved prompt
-    });
-  }
+    installBtn.style.display = "none";
+    deferredPrompt.prompt();
+
+    const { outcome } = await deferredPrompt.userChoice;
+    console.log("User response to install:", outcome);
+
+    deferredPrompt = null;
+  };
+});
+
+// Optional: hide install button if app already installed
+window.addEventListener("appinstalled", () => {
+  console.log("✅ App installed");
+  const installBtn = document.getElementById("installBtn");
+  if (installBtn) installBtn.style.display = "none";
+  deferredPrompt = null;
 });
 
 // ===============================
@@ -49,18 +66,17 @@ window.addEventListener("beforeinstallprompt", (e) => {
 const statusEl = document.getElementById("status");
 
 function updateOnlineStatus() {
+  if (!statusEl) return; // ✅ avoid crash if element not on page
+
   if (navigator.onLine) {
     statusEl.textContent = "Status: Online";
-    statusEl.style.backgroundColor = "#d4edda"; // green
+    statusEl.style.backgroundColor = "#d4edda";
   } else {
     statusEl.textContent = "Status: Offline";
-    statusEl.style.backgroundColor = "#f8d7da"; // red
+    statusEl.style.backgroundColor = "#f8d7da";
   }
 }
 
-// Initial check
 updateOnlineStatus();
-
-// Listen for changes
 window.addEventListener("online", updateOnlineStatus);
 window.addEventListener("offline", updateOnlineStatus);

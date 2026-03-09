@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-3">
+
+  <div class="d-flex justify-content-between align-items-center p-3 rounded shadow-sm mb-4"
+       style="background: linear-gradient(90deg, #007bff, #0056b3); color: white;">
+    <h3 class="mb-0"><i class="bi bi-geo-alt"></i> Sites List</h3>
+
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('sites_list') }}" class="btn btn-warning btn-sm">
+        <i class="bi bi-arrow-clockwise"></i> Reset Filters
+      </a>
+
+      <a href="{{ url_for('export_sites_csv', **request.args.to_dict()) }}" class="btn btn-light btn-sm">
+        <i class="bi bi-download"></i> CSV
+      </a>
+
+      <a href="{{ url_for('export_sites_pdf', **request.args.to_dict()) }}" class="btn btn-light btn-sm">
+        <i class="bi bi-file-earmark-pdf"></i> PDF
+      </a>
+    </div>
+  </div>
+
+  <div class="table-responsive shadow-sm rounded">
+    <form method="get">
+      <table class="table table-bordered table-hover table-striped align-middle text-center mb-0">
+        <thead class="table-primary text-dark">
+          <tr>
+            <th>Sr.#</th>
+            <th>Action</th>
+            <th>Site Name</th>
+            <th>Code</th>
+            <th>Zone</th>
+            <th>Division</th>
+            <th>District</th>
+            <th>Tehsil</th>
+            <th>Category</th>
+            <th>Plant Type</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Last Inspection</th>
+            <th>Inspection Images</th>
+            <th>Plant Status</th>
+            <!-- <th>Status</th> -->
+            <!-- <th>Updated At</th> -->
+          </tr>
+          <!-- Filter row -->
+          <tr class="bg-light">
+            <th></th>
+            <th></th>
+            <th>
+              <input type="text" name="name" class="form-control form-control-sm"
+                     placeholder="Search Name"
+                     value="{{ request.args.get('name','') }}"
+                     onchange="this.form.submit()">
+            </th>
+            <th>
+              <input type="text" name="code" class="form-control form-control-sm"
+                     placeholder="Search Code"
+                     value="{{ request.args.get('code','') }}"
+                     onchange="this.form.submit()">
+            </th>
+            <th>
+              <select name="zone_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Zones</option>
+                {% for z in zones %}
+                  <option value="{{ z.id }}" {% if request.args.get('zone_id') == (z.id|string) %}selected{% endif %}>
+                    {{ z.name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </th>
+            <th>
+              <select name="division_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Divisions</option>
+                {% for dv in divisions %}
+                  <option value="{{ dv.id }}" {% if request.args.get('division_id') == (dv.id|string) %}selected{% endif %}>
+                    {{ dv.name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </th>
+            <th>
+              <select name="district_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Districts</option>
+                {% for d in districts %}
+                  <option value="{{ d.id }}" {% if request.args.get('district_id') == (d.id|string) %}selected{% endif %}>
+                    {{ d.name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </th>
+            <th>
+              <select name="tehsil_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Tehsils</option>
+                {% for t in tehsils %}
+                  <option value="{{ t.id }}" {% if request.args.get('tehsil_id') == (t.id|string) %}selected{% endif %}>
+                    {{ t.name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </th>
+            <th>
+              <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Categories</option>
+                {% for c in categories %}
+                  <option value="{{ c }}" {% if request.args.get('category') == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+            </th>
+            <th>
+              <select name="plant_type" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Plant Types</option>
+                {% for p in plants %}
+                  <option value="{{ p }}" {% if request.args.get('plant_type') == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+              </select>
+            </th>
+            <th>
+              <input type="text" name="latitude" class="form-control form-control-sm"
+                     placeholder="Latitude"
+                     value="{{ request.args.get('latitude','') }}"
+                     onchange="this.form.submit()">
+            </th>
+            <th>
+              <input type="text" name="longitude" class="form-control form-control-sm"
+                     placeholder="Longitude"
+                     value="{{ request.args.get('longitude','') }}"
+                     onchange="this.form.submit()">
+            </th>
+            <th>
+              <div class="d-flex flex-column gap-1">
+                <input type="date" name="inspection_from" class="form-control form-control-sm"
+                      value="{{ request.args.get('inspection_from','') }}"
+                      onchange="this.form.submit()">
+
+                <input type="date" name="inspection_to" class="form-control form-control-sm"
+                      value="{{ request.args.get('inspection_to','') }}"
+                      onchange="this.form.submit()">
+              </div>
+            </th>
+
+            <th>
+              <select name="has_image" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="1" {% if request.args.get('has_image')=='1' %}selected{% endif %}>Yes</option>
+                <option value="0" {% if request.args.get('has_image')=='0' %}selected{% endif %}>No</option>
+              </select>
+            </th>
+            <th>
+              <select name="plant_status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="1" {% if request.args.get('plant_status')=='1' %}selected{% endif %}>Functional</option>
+                <option value="0" {% if request.args.get('plant_status')=='0' %}selected{% endif %}>Dysfunctional</option>
+              </select>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sites %}
+          <tr>
+            <td>{{ loop.index + offset }}</td>
+            <td class="text-center">
+              <div class="d-flex justify-content-center gap-2">
+                <!-- View -->
+                <a href="{{ url_for('site_detail', id=s.id) }}"
+                  class="btn btn-sm btn-outline-success">
+                  <i class="fa-solid fa-eye"></i>
+                </a>
+                <!-- Edit -->
+                <a href="{{ url_for('edit_site', id=s.id) }}"
+                  class="btn btn-sm btn-outline-primary">
+                  <i class="fa-solid fa-pen"></i>
+                </a>
+              </div>
+            </td>
+            <td>{{ s.name }}</td>
+            <td>{{ s.code }}</td>
+            <td>{{ s.zone_name or s.zone_id }}</td>
+            <td>{{ s.division_name or s.division_id }}</td>
+            <td>{{ s.district_name or s.district_id }}</td>
+            <td>{{ s.tehsil_name or s.tehsil_id }}</td>
+            <td>{{ s.category or '-' }}</td>
+            <td>{{ s.plant_type or '-' }}</td>
+            <td>{{ s.latitude or '-' }}</td>
+            <td>{{ s.longitude or '-' }}</td>
+            <td>
+              {% if s.last_inspection_at %}
+                {{ s.last_inspection_at.strftime('%Y-%m-%d') if s.last_inspection_at else '-' }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td class="text-center">
+              {% set imgs = [s.last_image_1, s.last_image_2, s.last_image_3] | select | list %}
+              {% set ins_date = (s.last_inspection_at.strftime('%Y-%m-%d') if s.last_inspection_at else '') %}
+
+              {% if imgs %}
+                <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                <!-- <div style="display:flex; gap:6px; justify-content:center; flex-wrap:nowrap;"> -->
+                  {% for img in imgs %}
+
+                    {# clickable watermarked URL #}
+                    {% set wm = url_for(
+                        'kobo_image',
+                        url=img,
+                        lat=s.latitude,
+                        lng=s.longitude,
+                        inspection_at=ins_date,
+                        v=7
+                    ) %}
+
+                    {# thumbnail raw URL #}
+                    {% set raw = url_for('kobo_image_raw', url=img, v=7) %}
+
+                    <a href="{{ wm }}" target="_blank" rel="noopener">
+                      <img src="{{ raw }}"
+                          style="width:80px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ddd;">
+                    </a>
+
+                  {% endfor %}
+                </div>
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {% if s.plant_status == 1 %}bg-success{% else %}bg-danger{% endif %}">
+                {{ 'Functional' if s.plant_status == 1 else 'Dysfunctional' }}
+              </span>
+            </td>
+
+            <!-- <td>
+              <span class="badge {% if s.status == 1 %}bg-success{% else %}bg-danger{% endif %}">
+                {{ 'Enabled' if s.status == 1 else 'Disabled' }}
+              </span>
+            </td> -->
+
+            <!-- <td>{{ s.updated_at.strftime('%Y-%m-%d %H:%M:%S') if s.updated_at else '-' }}</td> -->
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </form>
+  </div>
+
+  <!-- Pagination -->
+  <nav aria-label="Page navigation" class="mt-3">
+    <ul class="pagination justify-content-center">
+      {% set args = request.args.to_dict() %}
+
+      {% set args_home = args.copy() %}
+      {% set _ = args_home.update({'page': 1}) %}
+      <li class="page-item {% if page == 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('sites_list', **args_home) }}">Home</a>
+      </li>
+
+      {% set args_prev = args.copy() %}
+      {% set _ = args_prev.update({'page': page-1}) %}
+      <li class="page-item {% if page == 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('sites_list', **args_prev) }}">Previous</a>
+      </li>
+
+      {% set start_page = [1, page-2]|max %}
+      {% set end_page = [total_pages, page+2]|min %}
+
+      {% if start_page > 1 %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+
+      {% for p in range(start_page, end_page+1) %}
+        {% set args_p = args.copy() %}
+        {% set _ = args_p.update({'page': p}) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('sites_list', **args_p) }}">{{ p }}</a>
+        </li>
+      {% endfor %}
+
+      {% if end_page < total_pages %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+
+      {% set args_next = args.copy() %}
+      {% set _ = args_next.update({'page': page+1}) %}
+      <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('sites_list', **args_next) }}">Next</a>
+      </li>
+
+      {% set args_last = args.copy() %}
+      {% set _ = args_last.update({'page': total_pages}) %}
+      <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('sites_list', **args_last) }}">Last</a>
+      </li>
+    </ul>
+  </nav>
+
+</div>
+{% endblock %}

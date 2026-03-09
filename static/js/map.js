@@ -1,10 +1,16 @@
 console.log("✅ map.js loaded");
 
-if (window.mapInstance) {
+// ✅ 1) Check map container exists on this page
+const mapEl = document.getElementById("map");
+if (!mapEl) {
+  console.warn("🟠 Map container not found (#map). Skipping map init on this page.");
+} else if (window.mapInstance) {
   console.log("🟡 Map already initialized — skipping reinit");
 } else {
   console.log("🗺️ Initializing map...");
-  window.mapInstance = L.map("map").setView([31.5, 72.5], 7);
+
+  // ✅ 2) Init map safely
+  window.mapInstance = L.map(mapEl).setView([31.5, 72.5], 7);
 
   // -----------------------------
   // Base Layers
@@ -94,14 +100,16 @@ if (window.mapInstance) {
   let GEO_TEHSILS_OBJ = null;
 
   Promise.all([
-    fetch(GEO_DIVISION_PATH).then(r => r.ok ? r.json() : null).catch(()=>null),
-    fetch(GEO_DISTRICT_PATH).then(r => r.ok ? r.json() : null).catch(()=>null),
-    fetch(GEO_TEHSIL_PATH).then(r => r.ok ? r.json() : null).catch(()=>null)
-  ]).then(([divs, dists, tehs]) => {
-    GEO_DIVISIONS_OBJ = divs;
-    GEO_DISTRICTS_OBJ = dists;
-    GEO_TEHSILS_OBJ = tehs;
-  }).catch(err => console.warn("Could not load boundary geojsons:", err));
+    fetch(GEO_DIVISION_PATH).then(r => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(GEO_DISTRICT_PATH).then(r => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(GEO_TEHSIL_PATH).then(r => (r.ok ? r.json() : null)).catch(() => null)
+  ])
+    .then(([divs, dists, tehs]) => {
+      GEO_DIVISIONS_OBJ = divs;
+      GEO_DISTRICTS_OBJ = dists;
+      GEO_TEHSILS_OBJ = tehs;
+    })
+    .catch(err => console.warn("Could not load boundary geojsons:", err));
 
   // -----------------------------
   // Helpers
@@ -124,7 +132,12 @@ if (window.mapInstance) {
     if (!geoObj || !geoObj.features || !name) return [];
     const sel = normalize(name);
     if (!sel) return [];
-    const altKeys = ["DIVISION", "DIVISION_NAME", "DIV", "DISTRICT", "DISTRICT_NAME", "DIST", "TEHSIL", "TEHSIL_NAME", "NAME", "name", "NAME_1", "NAME_2"];
+    const altKeys = [
+      "DIVISION","DIVISION_NAME","DIV",
+      "DISTRICT","DISTRICT_NAME","DIST",
+      "TEHSIL","TEHSIL_NAME",
+      "NAME","name","NAME_1","NAME_2"
+    ];
     return geoObj.features.filter(f => {
       if (!f || !f.properties) return false;
       for (const k of altKeys) {
@@ -156,13 +169,19 @@ if (window.mapInstance) {
   function highlightProjectBoundaries(p) {
     if (!GEO_DIVISIONS_OBJ && !GEO_DISTRICTS_OBJ && !GEO_TEHSILS_OBJ) return;
     if (GEO_DIVISIONS_OBJ) {
-      highlightByName(GEO_DIVISIONS_OBJ, p.division || p.Division || p.DIVISION, divisionHighlightLayer, { color: "#0057b8", weight: 2.5, fillOpacity: 0.04 });
+      highlightByName(GEO_DIVISIONS_OBJ, p.division || p.Division || p.DIVISION, divisionHighlightLayer, {
+        color: "#0057b8", weight: 2.5, fillOpacity: 0.04
+      });
     }
     if (GEO_DISTRICTS_OBJ) {
-      highlightByName(GEO_DISTRICTS_OBJ, p.district || p.District || p.DISTRICT, districtHighlightLayer, { color: "#00a95c", weight: 2.5, fillOpacity: 0.06 });
+      highlightByName(GEO_DISTRICTS_OBJ, p.district || p.District || p.DISTRICT, districtHighlightLayer, {
+        color: "#00a95c", weight: 2.5, fillOpacity: 0.06
+      });
     }
     if (GEO_TEHSILS_OBJ) {
-      highlightByName(GEO_TEHSILS_OBJ, p.tehsil || p.Tehsil || p.TEHSIL, tehsilHighlightLayer, { color: "#ff7800", weight: 2.5, fillOpacity: 0.12 });
+      highlightByName(GEO_TEHSILS_OBJ, p.tehsil || p.Tehsil || p.TEHSIL, tehsilHighlightLayer, {
+        color: "#ff7800", weight: 2.5, fillOpacity: 0.12
+      });
     }
     completedLayer.bringToFront && completedLayer.bringToFront();
     inProgressLayer.bringToFront && inProgressLayer.bringToFront();
@@ -210,7 +229,7 @@ if (window.mapInstance) {
   // Toast helper
   // -----------------------------
   function showToast(message, color = "#007bff") {
-    let toast = document.createElement("div");
+    const toast = document.createElement("div");
     toast.innerHTML = message;
     toast.style.position = "fixed";
     toast.style.top = "20px";
@@ -224,6 +243,7 @@ if (window.mapInstance) {
     toast.style.opacity = "0";
     toast.style.transition = "opacity 0.5s ease";
     document.body.appendChild(toast);
+
     setTimeout(() => { toast.style.opacity = "1"; }, 100);
     setTimeout(() => {
       toast.style.opacity = "0";
@@ -257,7 +277,7 @@ if (window.mapInstance) {
                   p.attachment_url
                     ? `<div style='margin-top:8px;'>
                          <a href="${p.attachment_url}" target="_blank" rel="noopener noreferrer">
-                           <img src="${p.attachment_url}" 
+                           <img src="${p.attachment_url}"
                                 style="width:100%;border-radius:8px;border:1px solid #ccc;cursor:pointer;"
                                 title="Click to view full image">
                          </a>
@@ -276,11 +296,7 @@ if (window.mapInstance) {
             });
             marker.on("popupopen", () => highlightProjectBoundaries(p));
             marker.on("mouseover", () => highlightProjectBoundaries(p));
-            marker.on("mouseout", () => {
-              if (!marker.isPopupOpen || !marker.getPopup || !marker.getPopup().isOpen) {
-                clearAllHighlights();
-              }
-            });
+            marker.on("mouseout", () => clearAllHighlights());
 
             if (p.status === "Completed") completedLayer.addLayer(marker);
             else if (p.status === "In Progress") inProgressLayer.addLayer(marker);
@@ -290,6 +306,7 @@ if (window.mapInstance) {
       })
       .catch((err) => console.error("❌ Error loading projects:", err));
   }
+
   loadProjects();
 
   // -----------------------------

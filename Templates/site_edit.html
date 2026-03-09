@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+  <h4 class="mb-4">Edit Site</h4>
+
+  <form method="post">
+    <div class="mb-3">
+      <label class="form-label">Site Name</label>
+      <input type="text" name="name" class="form-control"
+             value="{{ site.name }}" required>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Code</label>
+      <input type="text" name="code" class="form-control"
+             value="{{ site.code }}" required>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Category</label>
+      <input type="text" name="category" class="form-control"
+             value="{{ site.category }}">
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Plant Type</label>
+      <input type="text" name="plant_type" class="form-control"
+             value="{{ site.plant_type }}">
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Plant Status</label>
+      <select name="plant_status" class="form-select">
+        <option value="1" {% if site.plant_status == 1 %}selected{% endif %}>Active</option>
+        <option value="0" {% if site.plant_status == 0 %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Update</button>
+    <a href="{{ url_for('sites_list') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+
+{% endblock %}
