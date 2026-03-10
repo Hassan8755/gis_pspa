@@ -19,3 +19,15 @@ Local Hassan: Yes
 ALTER TABLE project_summary_table
 ADD COLUMN electricity_4 FLOAT DEFAULT 0 AFTER electricity_3,
 ADD COLUMN cluster_electricity_4 FLOAT DEFAULT 0 AFTER cluster_electricity_3;
+
+10-03-2026
+Web Server: Yes
+Local Azhan: 
+Local Hassan: Yes
+
+INSERT INTO users (username, password, role)
+VALUES (
+  'admin',
+  'scrypt:32768:8:1$BOX75FYw3deheijX$f8b94a78a817b11292602382177efd89dc9fdbfa16f6df5946ea02471b298d621693b6c226107abd06c1e47dcad33a7e07c0fea87cedce137276a63a96d90136',
+  'admin'
+);

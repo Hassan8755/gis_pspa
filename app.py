@@ -2383,131 +2383,125 @@ def pending_edits():
     # -------------------------------
     # HELPERS
     # -------------------------------
-    def to_bool(v):
-        if isinstance(v, bool):
-            return v
-        if v is None:
+    def is_checked(v):
+        try:
+            return float(v) > 0
+        except Exception:
             return False
-        if isinstance(v, (int, float)):
-            return v != 0
-        if isinstance(v, str):
-            s = v.strip().lower()
-            return s in ["true", "1", "on", "yes", "y", "checked", "done", "completed", "complete"]
-        return False
 
     def normalize_progress(raw_progress):
-        # expected {section:{task:value}}
         if isinstance(raw_progress, str):
             try:
                 raw_progress = json.loads(raw_progress)
             except Exception:
                 raw_progress = {}
-        if not isinstance(raw_progress, dict):
-            return {}
 
-        normalized = {}
-        for section, tasks in raw_progress.items():
-            if not isinstance(tasks, dict):
-                continue
-            normalized[section] = {}
-            for task, checked in tasks.items():
-                normalized[section][task] = to_bool(checked)
-        return normalized
+        if not isinstance(raw_progress, dict):
+            raw_progress = {}
+
+        return {
+            "Civil Work": {
+                "Site handed over to contractor": is_checked(raw_progress.get("civil_work_1")),
+                "Tubewell Boring": is_checked(raw_progress.get("civil_work_2")),
+                "Excavation till plinth level": is_checked(raw_progress.get("civil_work_3")),
+                "Brick work till roof": is_checked(raw_progress.get("civil_work_4")),
+                "Roof Concreting / Prefab": is_checked(raw_progress.get("civil_work_5")),
+                "Plastering and Flooring": is_checked(raw_progress.get("civil_work_6")),
+                "Fixtures / Gate / Fan": is_checked(raw_progress.get("civil_work_7")),
+                "Finishing / Injection well": is_checked(raw_progress.get("civil_work_8"))
+            },
+            "Electricity": {
+                "Internal Electrification": is_checked(raw_progress.get("electricity_1")),
+                "Transformer": is_checked(raw_progress.get("electricity_2")),
+                "DN Applied": is_checked(raw_progress.get("electricity_3")),
+                "Provision of Meters": is_checked(raw_progress.get("electricity_4"))
+            },
+            "FP Installation": {
+                "Shift to Site": is_checked(raw_progress.get("fp_1")),
+                "Installation": is_checked(raw_progress.get("fp_2")) or is_checked(raw_progress.get("fp_installed"))
+            },
+            "Solar": {
+                "Shift to Site": is_checked(raw_progress.get("solar_1")),
+                "Frame Structure Development": is_checked(raw_progress.get("solar_2")),
+                "Installation": is_checked(raw_progress.get("solar_3")) or is_checked(raw_progress.get("solar"))
+            },
+            "Commissioned": {
+                "Commissioned": is_checked(raw_progress.get("commissioned"))
+            }
+        }
+
+    def normalize_cluster_progress(raw_progress):
+        if isinstance(raw_progress, str):
+            try:
+                raw_progress = json.loads(raw_progress)
+            except Exception:
+                raw_progress = {}
+
+        if not isinstance(raw_progress, dict):
+            raw_progress = {}
+
+        return {
+            "Construction & Civil Work – 25%": {
+                "Site handed over": is_checked(raw_progress.get("cluster_civil_1")),
+                "Excavation": is_checked(raw_progress.get("cluster_civil_2")),
+                "Brick work": is_checked(raw_progress.get("cluster_civil_3")),
+                "Roof": is_checked(raw_progress.get("cluster_civil_4")),
+                "Tubewell": is_checked(raw_progress.get("cluster_civil_5")),
+                "Solar Installation": is_checked(raw_progress.get("cluster_civil_6")),
+                "Water Treatment": is_checked(raw_progress.get("cluster_civil_7")),
+                "Plastering": is_checked(raw_progress.get("cluster_civil_8")),
+                "Fixtures": is_checked(raw_progress.get("cluster_civil_9"))
+            },
+            "OHR – 25%": {
+                "Excavation & Preparation": is_checked(raw_progress.get("cluster_ohr_1")),
+                "Foundation": is_checked(raw_progress.get("cluster_ohr_2")),
+                "Structure": is_checked(raw_progress.get("cluster_ohr_3")),
+                "Utilities": is_checked(raw_progress.get("cluster_ohr_4")),
+                "Finishing": is_checked(raw_progress.get("cluster_ohr_5"))
+            },
+            "Pipeline – 20%": {
+                "Excavation": is_checked(raw_progress.get("cluster_pipeline_1")),
+                "Pipeline Installation": is_checked(raw_progress.get("cluster_pipeline_2")),
+                "Backfilling": is_checked(raw_progress.get("cluster_pipeline_3"))
+            },
+            "Markaz – 20%": {
+                "Site Handed Over": is_checked(raw_progress.get("cluster_markaz_1")),
+                "Excavation": is_checked(raw_progress.get("cluster_markaz_2")),
+                "Brick Work": is_checked(raw_progress.get("cluster_markaz_3")),
+                "Tank Installation": is_checked(raw_progress.get("cluster_markaz_4")),
+                "Roof": is_checked(raw_progress.get("cluster_markaz_5")),
+                "Plastering": is_checked(raw_progress.get("cluster_markaz_6")),
+                "Fixtures": is_checked(raw_progress.get("cluster_markaz_7")),
+                "Finishing": is_checked(raw_progress.get("cluster_markaz_8"))
+            },
+            "Electrical – 5%": {
+                "Internal Electrification": is_checked(raw_progress.get("cluster_electricity_1")),
+                "Transformer": is_checked(raw_progress.get("cluster_electricity_2")),
+                "DN Applied": is_checked(raw_progress.get("cluster_electricity_3")),
+                "Meters": is_checked(raw_progress.get("cluster_electricity_4"))
+            },
+            "Testing & Commissioning – 5%": {
+                "Testing & Commissioning Completed": is_checked(raw_progress.get("cluster_commissioning"))
+            }
+        }
 
     try:
-        # ✅ ONLY pending table
         cursor.execute("""
-            SELECT p.id, p.project_id, u.username AS editor_name,
-                   p.change_data, p.created_at
+            SELECT 
+                p.id,
+                p.project_id,
+                u.username AS editor_name,
+                p.change_data,
+                p.created_at,
+                ps.division AS project_division
             FROM project_edits_pending p
             LEFT JOIN users u ON u.id = p.editor_user_id
-            WHERE p.status='pending'
+            LEFT JOIN project_summary_table ps ON ps.id = p.project_id
+            WHERE p.status = 'pending'
             ORDER BY p.created_at DESC
         """)
         edits = cursor.fetchall()
 
-        # -------------------------------
-        # DEFAULT PROGRESS STRUCTURES (UI TEMPLATE)
-        # -------------------------------
-        default_standalone = {
-            "Civil Work": {
-                "Site handed over to contractor": False,
-                "Tubewell Boring": False,
-                "Excavation till plinth level": False,
-                "Brick work till roof": False,
-                "Roof Concreting / Prefab": False,
-                "Plastering and Flooring": False,
-                "Fixtures / Gate / Fan": False,
-                "Finishing / Injection well": False
-            },
-            "Electricity": {
-                "Internal Electrification": False,
-                "Transformer": False,
-                "DN Applied": False,
-                "Provision of Meters": False
-            },
-            "FP Installation": {
-                "Shift to Site": False,
-                "Installation": False
-            },
-            "Solar": {
-                "Shift to Site": False,
-                "Frame Structure Development": False,
-                "Installation": False
-            },
-            "Commissioned": {
-                "Commissioned": False
-            }
-        }
-
-        default_cluster = {
-            "Construction & Civil Work – 25%": {
-                "Site handed over": False,
-                "Excavation": False,
-                "Brick work": False,
-                "Roof": False,
-                "Tubewell": False,
-                "Solar Installation": False,
-                "Water Treatment": False,
-                "Plastering": False,
-                "Fixtures": False
-            },
-            "OHR – 25%": {
-                "Excavation & Preparation": False,
-                "Foundation": False,
-                "Structure": False,
-                "Utilities": False,
-                "Finishing": False
-            },
-            "Pipeline – 20%": {
-                "Excavation": False,
-                "Pipeline Installation": False,
-                "Backfilling": False
-            },
-            "Markaz – 20%": {
-                "Site Handed Over": False,
-                "Excavation": False,
-                "Brick Work": False,
-                "Tank Installation": False,
-                "Roof": False,
-                "Plastering": False,
-                "Fixtures": False,
-                "Finishing": False
-            },
-            "Electrical – 5%": {
-                "Internal Electrification": False,
-                "Transformer": False,
-                "DN Applied": False,
-                "Meters": False
-            },
-            "Testing & Commissioning – 5%": {
-                "Testing & Commissioning Completed": False
-            }
-        }
-
-        # -------------------------------
-        # PROCESS EACH EDIT (ONLY change_data)
-        # -------------------------------
         for e in edits:
             try:
                 e["change_data"] = json.loads(e["change_data"]) if e["change_data"] else {}
@@ -2517,32 +2511,53 @@ def pending_edits():
 
             cd = e["change_data"]
 
-            # safe defaults
+            attachments = cd.get("attachments", [])
+
+            if isinstance(attachments, str):
+                try:
+                    attachments = json.loads(attachments)
+                except Exception:
+                    attachments = [attachments] if attachments.strip() else []
+
+            if not isinstance(attachments, list):
+                attachments = []
+
+            normalized_attachments = []
+            for item in attachments:
+                if isinstance(item, str) and item.strip():
+                    normalized_attachments.append(os.path.basename(item.strip()))
+                elif isinstance(item, dict):
+                    val = item.get("url") or item.get("file") or item.get("filename") or item.get("path")
+                    if val:
+                        normalized_attachments.append(os.path.basename(val.strip()))
+
+            cd["attachments"] = normalized_attachments
+
             e["editor_name"] = e["editor_name"] or "Unknown"
             cd["district"] = cd.get("district", "N/A")
             cd["tehsil"] = cd.get("tehsil", "N/A")
             cd["name"] = cd.get("name", "N/A")
+            cd["division"] = (cd.get("division") or e.get("project_division") or "").strip().lower()
 
-            # project type ONLY from pending change_data
             category = str(cd.get("category", "")).lower()
+
+            # IMPORTANT FIX:
+            # pehle nested progress dekho, warna direct change_data use karo
+            progress_source = cd.get("progress")
+            if not isinstance(progress_source, dict) or not progress_source:
+                progress_source = cd
+
             if "cluster" in category:
-                default_template = default_cluster
                 cd["progress_type"] = "cluster"
+                cd["progress"] = normalize_cluster_progress(progress_source)
             else:
-                default_template = default_standalone
                 cd["progress_type"] = "standalone"
+                cd["progress"] = normalize_progress(progress_source)
 
-            # normalize progress from pending
-            normalized_progress = normalize_progress(cd.get("progress", {}))
-
-            # apply template (ke missing keys bhi show hon)
-            final_progress = {}
-            for section, tasks in default_template.items():
-                final_progress.setdefault(section, {})
-                for task, default_val in tasks.items():
-                    final_progress[section][task] = normalized_progress.get(section, {}).get(task, default_val)
-
-            cd["progress"] = final_progress
+            print("PROJECT ID:", e["project_id"])
+            print("RAW CHANGE DATA:", cd)
+            print("PROGRESS SOURCE:", progress_source)
+            print("FINAL PROGRESS:", cd["progress"])
 
         return render_template(
             "pending_edits.html",
@@ -2558,7 +2573,6 @@ def pending_edits():
     finally:
         cursor.close()
         conn.close()
-
 
 # Inject Pending Edits Count
 @app.context_processor

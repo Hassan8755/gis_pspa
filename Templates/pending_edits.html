@@ -138,19 +138,21 @@ button:focus, .btn:focus {
               <li><b>Category:</b> {{ e.change_data.category if e.change_data.category is defined else '-' }}</li>
           </ul>
 
-          {% if e.change_data.attachments is defined and e.change_data.attachments %}
-            <hr>
-            <h6>📷 Pending Images</h6>
-            <div class="d-flex flex-wrap gap-2">
-              {% for img in e.change_data.attachments %}
-                <img src="{{ url_for('static', filename='uploads/divisions/' ~ (e.change_data.division or '')|lower ~ '/' ~ img) }}"
-                class="img-fluid rounded shadow-sm" style="height:120px; object-fit:cover;" alt="project image">
-
-              {% endfor %}
-            </div>
-          {% else %}
-            <p class="text-muted">No images attached.</p>
-          {% endif %}
+          {% if e.change_data.attachments %}
+  <h6>📷 Pending Images</h6>
+  <div class="d-flex flex-wrap gap-2">
+    {% for img in e.change_data.attachments %}
+      <a href="{{ url_for('static', filename='uploads/divisions/' ~ e.change_data.division ~ '/' ~ img) }}" target="_blank">
+        <img src="{{ url_for('static', filename='uploads/divisions/' ~ e.change_data.division ~ '/' ~ img) }}"
+             class="rounded border"
+             style="height:120px; width:160px; object-fit:cover;"
+             alt="project image">
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="text-muted">No images attached.</p>
+{% endif %}
 
           <!-- Progress -->
           <hr>
@@ -166,7 +168,7 @@ button:focus, .btn:focus {
                 {% for task, checked in tasks.items() %}
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox"
-       {% if checked %}checked{% endif %} disabled>
+                         {% if checked %}checked{% endif %} disabled>
                         <label class="form-check-label">{{ task }}</label>
                     </div>
                 {% endfor %}
