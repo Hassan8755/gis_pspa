@@ -203,6 +203,15 @@
       📝 Drafts
       <span id="draftCountBadge" class="badge bg-danger">0</span>
     </a>
+  {% elif role in pending_dm_roles %}
+  <!-- ✅ Division DM SIDEBAR -->
+  <li class="nav-item">
+    <a href="{{ url_for('pending_edits') }}" class="nav-link text-white d-flex justify-content-between align-items-center">
+      <span><i class="fa fa-bell me-2"></i> Notifications</span>
+      {% if pending_edits_count > 0 %}
+        <span class="badge bg-danger">{{ pending_edits_count }}</span>
+      {% endif %}
+    </a>
   </li>
 
   {% elif role == 'dm' %}
@@ -266,8 +275,8 @@ window.addEventListener("DOMContentLoaded", updateDraftCount);
           <div class="ms-auto d-flex align-items-center">
 
             <!-- 🔔 Notification Bell -->
-            {% if role == "admin" %}
-              <!-- ✅ Admin bell links to pending edits -->
+            {% if role in pending_dm_roles %}
+              <!-- ✅ Division DM bell -->
               <div class="dropdown me-3 position-relative">
                 <a href="{{ url_for('pending_edits') }}" class="nav-link position-relative">
                   <i class="fa fa-bell fs-5 {% if pending_edits_count > 0 %}text-danger{% else %}text-dark{% endif %}"></i>

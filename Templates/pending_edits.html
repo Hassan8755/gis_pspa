@@ -192,12 +192,14 @@ button:focus, .btn:focus {
 {% block scripts %}
 <script>
 const userRole = "{{ session.get('user_role', '')|lower }}".trim();
+const allowedRoles = {{ pending_dm_roles | tojson }};
 
 function checkRights(action, pendingId){
-    if(userRole !== 'admin'){
+    if(!allowedRoles.includes(userRole)){
         alert("You are not allowed to approve or reject edits.");
         return;
     }
+
     if(action === 'approve'){
         if(confirm("Are you sure you want to approve this edit?")){
             window.location.href = `/approve_edit/${pendingId}`;
