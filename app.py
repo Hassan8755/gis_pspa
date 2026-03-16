@@ -4,8 +4,9 @@ from functools import wraps
 from math import ceil
 from PIL import Image, ImageDraw, ImageFont
 from werkzeug.utils import secure_filename
-from datetime import datetime, timedelta, date
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import datetime, timedelta, date
 from utils import create_notification, requires_permission, load_user_permissions, get_unread_notification_count
 from db_config import get_db_connection
 import os, json, requests, csv
@@ -18,6 +19,7 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from collections import Counter
+import re
 
 # ---------------- Flask Setup ----------------
 app = Flask(__name__)
@@ -28,6 +30,10 @@ app.permanent_session_lifetime = timedelta(hours=1)
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# ---------------- NO MYSQL CONFIG HERE ----------------
+# Everything is imported from db_config.py only
+
 
 # ---------------- Helper Functions ----------------
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'pdf', 'docx','xlsx','doc'}
@@ -45,6 +51,10 @@ def add_no_cache_headers(response):
 
 
 # ---------------- Index Page (with two buttons) ----------------
+
+from functools import wraps
+from flask import session, redirect, url_for, flash
+
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -91,6 +101,46 @@ def add_user():
     return render_template("add_user.html")
 
 
+
+# ---------------------- USER LOGIN ----------------------
+# @app.route("/user_login", methods=["GET", "POST"])
+# def user_login():
+#     if request.method == "POST":
+#         username = request.form["username"].strip()
+#         password = request.form["password"].strip()
+
+#         conn = get_db_connection()
+#         cur = conn.cursor(dictionary=True)
+#         cur.execute("SELECT * FROM users WHERE username=%s", (username,))
+#         user = cur.fetchone()
+#         cur.close()
+#         conn.close()
+
+#         if user and check_password_hash(user["password"], password):
+
+#             session["user_id"] = user["id"]
+#             session["username"] = user["username"]
+
+#             # ⭐ CONSISTENT KEYS: set both to keep old & new checks happy
+#             session["role"] = "user"
+#             session["user_role"] = "user"
+
+#             # ⭐ Load permissions
+#             session["permissions"] = load_user_permissions(user["id"])
+
+#             session.permanent = True
+
+#             flash("Login successful!", "success")
+#             return redirect(url_for("admin_dashboard"))
+
+#         flash("Invalid username or password!", "danger")
+
+#     return render_template("user_login.html")
+
+
+
+
+
 # ---------------------- PERMISSIONS LOADER ----------------------
 from utils import create_notification, requires_permission, load_user_permissions
 
@@ -120,6 +170,9 @@ def load_permissions():
 
 # ---------------------- Manage User Permissions ----------------------
 # ---------------------- Admin Only Decorator ----------------------
+from functools import wraps
+from flask import session, flash, redirect, url_for
+
 def admin_only(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -192,6 +245,11 @@ def update_permissions(user_id):
     flash("Permissions updated successfully!", "success")
     return redirect(url_for("manage_users"))
 
+
+
+
+
+
 # ---------------------- ADMIN LOGIN ----------------------
 # ---------------------- ADMIN LOGIN ----------------------
 import os
@@ -246,7 +304,6 @@ def get_user_by_username(username):
     conn.close()
 
     return user
-
 @app.route("/admin_login", methods=["GET", "POST"])
 def admin_login():
 
@@ -274,12 +331,77 @@ def admin_login():
 
     return render_template("admin_login.html")
 
+
+# from werkzeug.security import generate_password_hash
+
+# @app.route("/add_director", methods=["GET", "POST"])
+# def add_director_page():
+
+#     # ✅ Security check
+#     if session.get("user_role") != "admin":
+#         flash("Unauthorized access!", "danger")
+#         return redirect(url_for("index"))
+
+#     if request.method == "POST":
+#         username = request.form.get("username")
+#         password = request.form.get("password")
+
+#         hashed_password = generate_password_hash(password)
+
+#         conn = get_db_connection()
+#         cur = conn.cursor()
+
+#         cur.execute("""
+#             INSERT INTO users (username, password, role)
+#             VALUES (%s, %s, 'director')
+#         """, (username, hashed_password))
+
+#         conn.commit()
+#         cur.close()
+#         conn.close()
+
+#         flash("Director added successfully!", "success")
+#         return redirect(url_for("admin_dashboard"))
+
+#     return render_template("add_director.html")
+
+
+# @app.route("/director_login", methods=["GET", "POST"])
+# def director_login():
+
+#     if request.method == "POST":
+
+#         username = request.form.get("username")
+#         password = request.form.get("password")
+
+#         conn = get_db_connection()
+#         cur = conn.cursor(dictionary=True)
+
+     
+#         cur.execute(
+#             "SELECT * FROM users WHERE username=%s AND role='director'",
+#             (username,)
+#         )
+
+#         user = cur.fetchone()
+
+#         if user and check_password_hash(user["password"], password):
+#             session["user_id"] = user["id"]
+#             session["username"] = user["username"]
+#             session["user_role"] = "director"
+
+#             return redirect(url_for("admin_dashboard"))  # ya admin_dashboard
+
+#         flash("Invalid Director Login!", "danger")
+
+#     return render_template("director_login.html")
+
 # ---------------- Common  admin or user Dashboard----------------
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        username = request.form.get("username").strip()
-        password = request.form.get("password").strip()
+        username = (request.form.get("username") or "").strip()
+        password = (request.form.get("password") or "").strip()
 
         conn = get_db_connection()
         cur = conn.cursor(dictionary=True)
@@ -292,30 +414,33 @@ def login():
             flash("User not found", "danger")
             return redirect(url_for("login"))
 
-        if check_password_hash(user["password"], password):
+        if not check_password_hash(user["password"], password):
+            flash("Invalid password", "danger")
+            return redirect(url_for("login"))
 
-            # ✅ LOGIN IDENTIFICATION
-            session["user_id"] = user["id"]
-            session["username"] = user["username"]
-            session["role"] = user["role"]
-            session["user_role"] = user["role"]
-            session.permanent = True
+        session["user_id"] = user["id"]
+        session["username"] = user["username"]
+        session["role"] = user["role"]
+        session["user_role"] = user["role"]
+        session.permanent = True
 
-            # ⭐ SPECIAL REDIRECT FOR DM
-            if user["username"].lower() == "dm":
-                return redirect(url_for("admin_dashboard2"))
+        if user["role"] == "dm":
+            return redirect(url_for("admin_dashboard2"))
 
-            # ✅ ROLE BASED REDIRECT
-            if user["role"] in ["ceo", "cm", "cs", "sec", "ss_internal", "ds_lahore", "director", "user", "fwo"]:
-                return redirect(url_for("admin_dashboard"))
+        if user["role"] in get_pending_dm_roles():
+            return redirect(url_for("pending_edits"))
 
-        flash("Invalid password", "danger")
+        if user["role"] in ["admin", "ceo", "cm", "cs", "sec", "ss_internal", "ds_lahore", "director", "user", "fwo"]:
+            return redirect(url_for("admin_dashboard"))
+
+        flash("No dashboard assigned for this role", "warning")
         return redirect(url_for("login"))
 
     return render_template("login.html")
 
+
 # ------------------------------------------------------------------
-# ------------------- Today Random Inspection ----------------------
+# ------------------ Today Random Inspection -----------------------
 # ------------------------------------------------------------------
 @app.route("/today_inspections")
 def today_inspections():
@@ -385,7 +510,9 @@ def today_inspections():
         role=user_role
     )
 
-
+# ------------------------------------------------------------------
+# ---------------------- Admin Dashboard ---------------------------
+# ------------------------------------------------------------------
 @app.route("/admin_dashboard")
 def admin_dashboard():
     # global ACTIVE_ADMIN_SESSION
@@ -630,11 +757,10 @@ def admin_dashboard():
 
 @app.route("/admin_dashboard2")
 def admin_dashboard2():
-    # global ACTIVE_ADMIN_SESSION
+    global ACTIVE_ADMIN_SESSION
 
     # ------------------ Login Check ------------------
-    # user_role = session.get("user_role")
-    user_role = session.get("role")
+    user_role = session.get("user_role")
     if not user_role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
@@ -642,11 +768,11 @@ def admin_dashboard2():
     if user_role == "user":
         return redirect(url_for("update_project"))
 
-    # if user_role == "admin":
-    #     if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
-    #         session.clear()
-    #         flash("Admin session expired or active elsewhere!", "danger")
-    #         return redirect(url_for("admin_login"))
+    if user_role == "admin":
+        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+            session.clear()
+            flash("Admin session expired or active elsewhere!", "danger")
+            return redirect(url_for("admin_login"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -2445,7 +2571,6 @@ def forgot_password():
         return redirect(url_for("user_login"))
     return render_template("forgot_password.html")
 
-
 @app.route("/download_project/<int:id>")
 def download_project(id):
     format = request.args.get("format", "pdf").lower()
@@ -2775,7 +2900,6 @@ def bulk_delete_projects():
         conn.close()
 
     return redirect(url_for('project_summary_table'))
-
 
 
 # --------------------- Edit Project --------------------
@@ -3147,346 +3271,471 @@ def edit_project(id):
 #         conn.close()
 
 #     return render_template("edit_project.html", project=project, user_role=user_role)
+
+import re
+# =========================================================
+# DIVISION ROLE MAP
+# Role names left side
+# DB division names right side
+# In 10 values ko apne system ke mutabiq set kar dein
+# =========================================================
+DIVISION_ROLE_MAP = {
+    "dm_dg_khan": "DG Khan",
+    "dm_multan": "Multan",
+    "dm_bahawalpur": "Bahawalpur",
+    "dm_sahiwal": "Sahiwal",
+    "dm_faisalabad": "Faisalabad",
+    "dm_sargodha": "Sargodha",
+    "dm_gujranwala": "Gujranwala",
+    "dm_lahore": "Lahore",
+    "dm_rawalpindi": "Rawalpindi",
+    "dm_quetta_example": "Quetta"   # ❌ example hai, agar Punjab me nahi chahiye to hata dein
+}
+
+# ⚠️ Agar aap ke divisions yeh hain:
+# DG Khan, Multan, Bahawalpur, Sahiwal, Faisalabad,
+# Sargodha, Gujranwala, Lahore, Rawalpindi, Sahiwal etc.
+# to upar wali mapping me apne exact naam likh dein.
+# Right side ka division name wohi hona chahiye jo DB me save hota hai.
+
+
+def normalize_text(value):
+    value = (value or "").strip().lower()
+    value = value.replace("&", "and")
+    value = value.replace("-", " ")
+    value = value.replace("_", " ")
+    value = re.sub(r"\s+", " ", value)
+    return value
+
+
+def normalize_division(value):
+    return normalize_text(value)
+
+
+def safe_json_dict(value):
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            data = json.loads(value)
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def safe_json_list(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            data = json.loads(value)
+            if isinstance(data, list):
+                return data
+        except Exception:
+            if value.strip():
+                return [value.strip()]
+    return []
+
+
+def normalize_attachment_list(attachments):
+    attachments = safe_json_list(attachments)
+    output = []
+
+    for item in attachments:
+        if isinstance(item, str) and item.strip():
+            output.append(os.path.basename(item.strip()))
+        elif isinstance(item, dict):
+            val = item.get("url") or item.get("file") or item.get("filename") or item.get("path")
+            if val:
+                output.append(os.path.basename(val.strip()))
+
+    return output
+
+
+def is_pending_dm(role):
+    role = normalize_text(role)
+    return role in [normalize_text(r) for r in DIVISION_ROLE_MAP.keys()]
+
+
+def get_division_by_role(role):
+    role = normalize_text(role)
+    for db_role, db_division in DIVISION_ROLE_MAP.items():
+        if normalize_text(db_role) == role:
+            return db_division
+    return ""
+
+
+def get_pending_dm_roles():
+    return list(DIVISION_ROLE_MAP.keys())
+
+
+def get_row_division(change_data, fallback_division=""):
+    cd_division = change_data.get("division", "")
+    final_division = cd_division or fallback_division
+    return normalize_division(final_division)
+
+
+def is_checked(v):
+    try:
+        return float(v) > 0
+    except Exception:
+        return False
+
+
+def normalize_progress(raw_progress):
+    raw_progress = safe_json_dict(raw_progress)
+
+    return {
+        "Civil Work": {
+            "Site handed over to contractor": is_checked(raw_progress.get("civil_work_1")),
+            "Tubewell Boring": is_checked(raw_progress.get("civil_work_2")),
+            "Excavation till plinth level": is_checked(raw_progress.get("civil_work_3")),
+            "Brick work till roof": is_checked(raw_progress.get("civil_work_4")),
+            "Roof Concreting / Prefab": is_checked(raw_progress.get("civil_work_5")),
+            "Plastering and Flooring": is_checked(raw_progress.get("civil_work_6")),
+            "Fixtures / Gate / Fan": is_checked(raw_progress.get("civil_work_7")),
+            "Finishing / Injection well": is_checked(raw_progress.get("civil_work_8"))
+        },
+        "Electricity": {
+            "Internal Electrification": is_checked(raw_progress.get("electricity_1")),
+            "Transformer": is_checked(raw_progress.get("electricity_2")),
+            "DN Applied": is_checked(raw_progress.get("electricity_3")),
+            "Provision of Meters": is_checked(raw_progress.get("electricity_4"))
+        },
+        "FP Installation": {
+            "Shift to Site": is_checked(raw_progress.get("fp_1")),
+            "Installation": is_checked(raw_progress.get("fp_2")) or is_checked(raw_progress.get("fp_installed"))
+        },
+        "Solar": {
+            "Shift to Site": is_checked(raw_progress.get("solar_1")),
+            "Frame Structure Development": is_checked(raw_progress.get("solar_2")),
+            "Installation": is_checked(raw_progress.get("solar_3")) or is_checked(raw_progress.get("solar"))
+        },
+        "Commissioned": {
+            "Commissioned": is_checked(raw_progress.get("commissioned"))
+        }
+    }
+
+
+def normalize_cluster_progress(raw_progress):
+    raw_progress = safe_json_dict(raw_progress)
+
+    return {
+        "Construction & Civil Work – 25%": {
+            "Site handed over": is_checked(raw_progress.get("cluster_civil_1")),
+            "Excavation": is_checked(raw_progress.get("cluster_civil_2")),
+            "Brick work": is_checked(raw_progress.get("cluster_civil_3")),
+            "Roof": is_checked(raw_progress.get("cluster_civil_4")),
+            "Tubewell": is_checked(raw_progress.get("cluster_civil_5")),
+            "Solar Installation": is_checked(raw_progress.get("cluster_civil_6")),
+            "Water Treatment": is_checked(raw_progress.get("cluster_civil_7")),
+            "Plastering": is_checked(raw_progress.get("cluster_civil_8")),
+            "Fixtures": is_checked(raw_progress.get("cluster_civil_9"))
+        },
+        "OHR – 25%": {
+            "Excavation & Preparation": is_checked(raw_progress.get("cluster_ohr_1")),
+            "Foundation": is_checked(raw_progress.get("cluster_ohr_2")),
+            "Structure": is_checked(raw_progress.get("cluster_ohr_3")),
+            "Utilities": is_checked(raw_progress.get("cluster_ohr_4")),
+            "Finishing": is_checked(raw_progress.get("cluster_ohr_5"))
+        },
+        "Pipeline – 20%": {
+            "Excavation": is_checked(raw_progress.get("cluster_pipeline_1")),
+            "Pipeline Installation": is_checked(raw_progress.get("cluster_pipeline_2")),
+            "Backfilling": is_checked(raw_progress.get("cluster_pipeline_3"))
+        },
+        "Markaz – 20%": {
+            "Site Handed Over": is_checked(raw_progress.get("cluster_markaz_1")),
+            "Excavation": is_checked(raw_progress.get("cluster_markaz_2")),
+            "Brick Work": is_checked(raw_progress.get("cluster_markaz_3")),
+            "Tank Installation": is_checked(raw_progress.get("cluster_markaz_4")),
+            "Roof": is_checked(raw_progress.get("cluster_markaz_5")),
+            "Plastering": is_checked(raw_progress.get("cluster_markaz_6")),
+            "Fixtures": is_checked(raw_progress.get("cluster_markaz_7")),
+            "Finishing": is_checked(raw_progress.get("cluster_markaz_8"))
+        },
+        "Electrical – 5%": {
+            "Internal Electrification": is_checked(raw_progress.get("cluster_electricity_1")),
+            "Transformer": is_checked(raw_progress.get("cluster_electricity_2")),
+            "DN Applied": is_checked(raw_progress.get("cluster_electricity_3")),
+            "Meters": is_checked(raw_progress.get("cluster_electricity_4"))
+        },
+        "Testing & Commissioning – 5%": {
+            "Testing & Commissioning Completed": is_checked(raw_progress.get("cluster_commissioning"))
+        }
+    }
+
 @app.route("/pending_edits")
 def pending_edits():
-    if not session.get("user_role"):
+    role = normalize_text(session.get("user_role"))
+
+    if not role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
+
+    # ✅ Sirf division DM roles ko access
+    if not is_pending_dm(role):
+        flash("You are not allowed to view pending edits.", "danger")
+        return redirect(url_for("index"))
+
+    allowed_division = normalize_division(get_division_by_role(role))
 
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    # -------------------------------
-    # HELPERS
-    # -------------------------------
-    def to_bool(v):
-        if isinstance(v, bool):
-            return v
-        if v is None:
-            return False
-        if isinstance(v, (int, float)):
-            return v != 0
-        if isinstance(v, str):
-            s = v.strip().lower()
-            return s in ["true", "1", "on", "yes", "y", "checked", "done", "completed", "complete"]
-        return False
-
-    def normalize_progress(raw_progress):
-        # expected {section:{task:value}}
-        if isinstance(raw_progress, str):
-            try:
-                raw_progress = json.loads(raw_progress)
-            except Exception:
-                raw_progress = {}
-        if not isinstance(raw_progress, dict):
-            return {}
-
-        normalized = {}
-        for section, tasks in raw_progress.items():
-            if not isinstance(tasks, dict):
-                continue
-            normalized[section] = {}
-            for task, checked in tasks.items():
-                normalized[section][task] = to_bool(checked)
-        return normalized
-
     try:
-        # ✅ ONLY pending table
         cursor.execute("""
-            SELECT p.id, p.project_id, u.username AS editor_name,
-                   p.change_data, p.created_at
+            SELECT 
+                p.id,
+                p.project_id,
+                p.editor_user_id,
+                u.username AS editor_name,
+                p.change_data,
+                p.created_at,
+                ps.division AS project_division
             FROM project_edits_pending p
             LEFT JOIN users u ON u.id = p.editor_user_id
-            WHERE p.status='pending'
+            LEFT JOIN project_summary_table ps ON ps.id = p.project_id
+            WHERE p.status = 'pending'
             ORDER BY p.created_at DESC
         """)
-        edits = cursor.fetchall()
+        rows = cursor.fetchall()
 
-        # -------------------------------
-        # DEFAULT PROGRESS STRUCTURES (UI TEMPLATE)
-        # -------------------------------
-        default_standalone = {
-            "Civil Work": {
-                "Site handed over to contractor": False,
-                "Tubewell Boring": False,
-                "Excavation till plinth level": False,
-                "Brick work till roof": False,
-                "Roof Concreting / Prefab": False,
-                "Plastering and Flooring": False,
-                "Fixtures / Gate / Fan": False,
-                "Finishing / Injection well": False
-            },
-            "Electricity": {
-                "Internal Electrification": False,
-                "Transformer": False,
-                "DN Applied": False,
-                "Provision of Meters": False
-            },
-            "FP Installation": {
-                "Shift to Site": False,
-                "Installation": False
-            },
-            "Solar": {
-                "Shift to Site": False,
-                "Frame Structure Development": False,
-                "Installation": False
-            },
-            "Commissioned": {
-                "Commissioned": False
-            }
-        }
+        edits = []
 
-        default_cluster = {
-            "Construction & Civil Work – 25%": {
-                "Site handed over": False,
-                "Excavation": False,
-                "Brick work": False,
-                "Roof": False,
-                "Tubewell": False,
-                "Solar Installation": False,
-                "Water Treatment": False,
-                "Plastering": False,
-                "Fixtures": False
-            },
-            "OHR – 25%": {
-                "Excavation & Preparation": False,
-                "Foundation": False,
-                "Structure": False,
-                "Utilities": False,
-                "Finishing": False
-            },
-            "Pipeline – 20%": {
-                "Excavation": False,
-                "Pipeline Installation": False,
-                "Backfilling": False
-            },
-            "Markaz – 20%": {
-                "Site Handed Over": False,
-                "Excavation": False,
-                "Brick Work": False,
-                "Tank Installation": False,
-                "Roof": False,
-                "Plastering": False,
-                "Fixtures": False,
-                "Finishing": False
-            },
-            "Electrical – 5%": {
-                "Internal Electrification": False,
-                "Transformer": False,
-                "DN Applied": False,
-                "Meters": False
-            },
-            "Testing & Commissioning – 5%": {
-                "Testing & Commissioning Completed": False
-            }
-        }
-
-        # -------------------------------
-        # PROCESS EACH EDIT (ONLY change_data)
-        # -------------------------------
-        for e in edits:
+        for e in rows:
             try:
-                e["change_data"] = json.loads(e["change_data"]) if e["change_data"] else {}
-            except Exception as err:
-                print(f"JSON decode error ({e['id']}):", err)
-                e["change_data"] = {}
+                cd = safe_json_dict(e.get("change_data"))
+            except Exception:
+                cd = {}
 
-            cd = e["change_data"]
+            row_division = get_row_division(cd, e.get("project_division", ""))
 
-            # 🔹 Safe defaults
-            cd['district'] = cd.get('district', 'N/A')
-            cd['tehsil'] = cd.get('tehsil', 'N/A')
-            cd['name'] = cd.get('name', 'N/A')
-            e['editor_name'] = e['editor_name'] or "Unknown"
+            # ✅ Sirf apni division ki rows
+            if row_division != allowed_division:
+                continue
 
-            # --------------------------------
-            # AUTO DETECT PROJECT TYPE
-            # --------------------------------
+            attachments = normalize_attachment_list(cd.get("attachments", []))
+            cd["attachments"] = attachments
+
+            e["editor_name"] = e.get("editor_name") or "Unknown"
+            cd["district"] = cd.get("district", "N/A")
+            cd["tehsil"] = cd.get("tehsil", "N/A")
+            cd["name"] = cd.get("name", "N/A")
+            cd["division"] = row_division
 
             category = str(cd.get("category", "")).lower()
+
+            progress_source = cd.get("progress")
+            if not isinstance(progress_source, dict) or not progress_source:
+                progress_source = cd
+
             if "cluster" in category:
-                project_type = "cluster"
-                default_template = default_cluster
                 cd["progress_type"] = "cluster"
+                cd["progress"] = normalize_cluster_progress(progress_source)
             else:
-                project_type = "standalone"
-                default_template = default_standalone
                 cd["progress_type"] = "standalone"
+                cd["progress"] = normalize_progress(progress_source)
 
-            # normalize progress from pending
-            normalized_progress = normalize_progress(cd.get("progress", {}))
-
-            # apply template (ke missing keys bhi show hon)
-            final_progress = {}
-            for section, tasks in default_template.items():
-                final_progress.setdefault(section, {})
-                for task, default_val in tasks.items():
-                    final_progress[section][task] = normalized_progress.get(section, {}).get(task, default_val)
-
-            cd["progress"] = final_progress
+            e["change_data"] = cd
+            edits.append(e)
 
         return render_template(
             "pending_edits.html",
             edits=edits,
-            user_role=session.get("user_role", "").lower(),
-            pending_edits_count=len(edits)
+            user_role=role,
+            pending_edits_count=len(edits),
+            pending_dm_roles=get_pending_dm_roles()
         )
 
     except Exception as err:
         flash(f"Error fetching pending edits: {err}", "danger")
-        return redirect(url_for("admin_dashboard"))
+        return redirect(url_for("index"))
 
     finally:
         cursor.close()
         conn.close()
-
 
 # Inject Pending Edits Count
 @app.context_processor
 def inject_pending_edits_count():
+    role = normalize_text(session.get("user_role"))
+
+    # ✅ base.html me role aur pending roles dono mil jayenge
+    base_data = {
+        "pending_edits_count": 0,
+        "pending_dm_roles": get_pending_dm_roles()
+    }
+
+    if not is_pending_dm(role):
+        return base_data
+
+    allowed_division = normalize_division(get_division_by_role(role))
+
+    conn = None
+    cursor = None
+
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT COUNT(*) AS total FROM project_edits_pending WHERE status='pending'")
-        result = cursor.fetchone()
-        count = result['total'] if result else 0
+
+        cursor.execute("""
+            SELECT p.change_data, ps.division AS project_division
+            FROM project_edits_pending p
+            LEFT JOIN project_summary_table ps ON ps.id = p.project_id
+            WHERE p.status = 'pending'
+        """)
+        rows = cursor.fetchall()
+
+        count = 0
+        for row in rows:
+            cd = safe_json_dict(row.get("change_data"))
+            row_division = get_row_division(cd, row.get("project_division", ""))
+
+            if row_division == allowed_division:
+                count += 1
+
+        base_data["pending_edits_count"] = count
+        return base_data
+
     except Exception as e:
         print("Error fetching pending edits count:", e)
-        count = 0
-    finally:
-        cursor.close()
-        conn.close()
-    return dict(pending_edits_count=count)
+        return base_data
 
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 @app.route("/approve_edit/<int:pending_id>")
 def approve_edit(pending_id):
-    if session.get('user_role') != 'admin':
+    role = normalize_text(session.get("user_role"))
+
+    if not is_pending_dm(role):
         flash("You are not allowed to perform this action", "danger")
         return redirect(url_for("pending_edits"))
 
+    allowed_division = normalize_division(get_division_by_role(role))
+
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    project_id = None
-    
+
     try:
-        cursor.execute("SELECT * FROM project_edits_pending WHERE id=%s AND status='pending'", (pending_id,))
+        cursor.execute("""
+            SELECT * 
+            FROM project_edits_pending
+            WHERE id=%s AND status='pending'
+        """, (pending_id,))
         pending = cursor.fetchone()
+
         if not pending:
             flash("Pending edit not found.", "warning")
             return redirect(url_for("pending_edits"))
 
-        project_id = pending['project_id']
-        
-        # Get current project data
+        project_id = pending["project_id"]
+
         cursor.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
         current_project = cursor.fetchone()
-        
-        change_data = json.loads(pending["change_data"])
+
+        if not current_project:
+            flash("Project not found.", "warning")
+            return redirect(url_for("pending_edits"))
+
+        change_data = safe_json_dict(pending.get("change_data"))
+
+        row_division = get_row_division(change_data, current_project.get("division", ""))
+
+        # ✅ Security check
+        if row_division != allowed_division:
+            flash("You can approve only your own division edits.", "danger")
+            return redirect(url_for("pending_edits"))
+
         cursor.execute("SHOW COLUMNS FROM project_summary_table")
         valid_columns = [row["Field"] for row in cursor.fetchall()]
-        
-        # Filter only valid columns
-        change_data = {k: v for k, v in change_data.items() if k in valid_columns}
-        
-        # Merge changes with current project data
-        merged_data = {**current_project, **change_data}
+
+        # aliases map
+        if change_data.get("district_name") and not change_data.get("district"):
+            change_data["district"] = change_data.get("district_name")
+
+        if change_data.get("tehsil_name") and not change_data.get("tehsil"):
+            change_data["tehsil"] = change_data.get("tehsil_name")
+
+        if change_data.get("project_name") and not change_data.get("name"):
+            change_data["name"] = change_data.get("project_name")
+
+        filtered_change_data = {
+            k: v for k, v in change_data.items()
+            if k in valid_columns and k != "id"
+        }
+
+        merged_data = {**current_project, **filtered_change_data}
+
+        merged_data["status"] = calculate_project_status(merged_data)
+
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if "updated_at" in valid_columns:
+            merged_data["updated_at"] = now
+        if "validated_at" in valid_columns:
+            merged_data["validated_at"] = now
+
+        update_data = {}
+        for k, v in merged_data.items():
+            if k in valid_columns and k != "id":
+                update_data[k] = v
 
         # ---------------- MOVE APPROVED IMAGES ----------------
-        if "attachments" in pending:
-            approved_images = []
-            pending_images = json.loads(pending["attachments"])
-        
-            division = project["division"]
+        approved_images = []
+        pending_images = normalize_attachment_list(change_data.get("attachments", []))
+        editor_user_id = pending.get("editor_user_id")
+
+        division_folder = (current_project.get("division") or change_data.get("division") or "general").strip()
+
+        if pending_images and editor_user_id:
             final_folder = os.path.join(
                 app.static_folder,
                 "uploads",
                 "divisions",
-                division
+                division_folder
             )
             os.makedirs(final_folder, exist_ok=True)
-        
+
             for img in pending_images:
                 src = os.path.join(
                     app.static_folder,
                     "uploads",
                     "pending",
                     str(project_id),
-                    str(pending_row["editor_user_id"]),
+                    str(editor_user_id),
                     img
                 )
-        
                 dest = os.path.join(final_folder, img)
-        
+
                 if os.path.exists(src):
-                    shutil.move(src, dest)
-                    approved_images.append(img)
-        
+                    try:
+                        shutil.move(src, dest)
+                        approved_images.append(img)
+                    except Exception as move_err:
+                        print("Image move error:", move_err)
+
+        if approved_images and "attachments" in valid_columns:
             update_data["attachments"] = json.dumps(approved_images)
 
-        
-        # ✅ IMPORTANT: Calculate status after merging changes
-        merged_data["status"] = calculate_project_status(merged_data)
-        
-        # Update timestamps
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        merged_data["updated_at"] = now
-        merged_data["validated_at"] = now
-        
-        # Debug: Print for testing
-        print(f"DEBUG - Project ID: {project_id}")
-        print(f"DEBUG - Change Data: {change_data}")
-        print(f"DEBUG - Calculated Status: {merged_data['status']}")
-        
-        # Prepare for update
-        update_data = {}
-        # ---------------- Map frontend draft fields to DB keys ----------------
-        update_data["district"] = change_data.get("district_name", "") or change_data.get("district", "")
-        update_data["tehsil"] = change_data.get("tehsil_name", "") or change_data.get("tehsil", "")
-        update_data["name"] = change_data.get("project_name", "") or change_data.get("name", "")
-
-        # ---------------- Include all cluster/standalone progress fields ----------------
-        progress_fields = [
-            # Cluster
-            "cluster_civil_1","cluster_civil_2","cluster_civil_3","cluster_civil_4","cluster_civil_5",
-            "cluster_civil_6","cluster_civil_7","cluster_civil_8","cluster_civil_9",
-            "cluster_ohr_1","cluster_ohr_2","cluster_ohr_3","cluster_ohr_4","cluster_ohr_5",
-            "cluster_pipeline_1","cluster_pipeline_2","cluster_pipeline_3",
-            "cluster_markaz_1","cluster_markaz_2","cluster_markaz_3","cluster_markaz_4",
-            "cluster_markaz_5","cluster_markaz_6","cluster_markaz_7","cluster_markaz_8",
-            "cluster_electricity_1","cluster_electricity_2","cluster_electricity_3","cluster_electricity_4",
-            "cluster_commissioning",
-            # Standalone
-            "civil_work_1","civil_work_2","civil_work_3","civil_work_4",
-            "civil_work_5","civil_work_6","civil_work_7","civil_work_8",
-            "electricity_1","electricity_2","electricity_3",
-            "fp_1","fp_2",
-            "solar_1","solar_2","solar_3",
-            "commissioned"
-        ]
-
-
-
-        for k, v in merged_data.items():
-            if k in valid_columns and k != 'id':
-                update_data[k] = v
-        
-        # Perform update
         if update_data:
-            set_clause = ", ".join([f"{col}=%s" for col in update_data])
+            set_clause = ", ".join([f"{col}=%s" for col in update_data.keys()])
             update_values = list(update_data.values()) + [project_id]
             update_sql = f"UPDATE project_summary_table SET {set_clause} WHERE id=%s"
             cursor.execute(update_sql, update_values)
 
-        # Mark as approved
         cursor.execute("""
             UPDATE project_edits_pending
             SET status='approved',
                 approver_id=%s,
                 approved_at=NOW()
             WHERE id=%s
-        """, (session.get('user_id'), pending_id))
-        
-        # Add notification
+        """, (session.get("user_id"), pending_id))
+
         cursor.execute("""
             INSERT INTO notifications (user_to_notify, message, is_read)
             VALUES (%s, %s, 0)
@@ -3494,54 +3743,67 @@ def approve_edit(pending_id):
             pending["editor_user_id"],
             f"✅ Your edit for Project ID {pending['project_id']} has been approved. Status updated to: {merged_data['status']}"
         ))
-        
-        conn.commit()
 
+        conn.commit()
         flash(f"✅ Edit approved! Project status updated to: {merged_data['status']}", "success")
 
     except Exception as e:
         conn.rollback()
         flash(f"❌ Error approving edit: {str(e)}", "danger")
-        return redirect(url_for("pending_edits"))
+
     finally:
         cursor.close()
         conn.close()
 
-    # After approval, redirect to project update page
-    if project_id:
-        return redirect(url_for("update_project", project_id=project_id))
-    
     return redirect(url_for("pending_edits"))
-
-
 
 
 @app.route("/reject_edit/<int:pending_id>")
 def reject_edit(pending_id):
-    if session.get('user_role') != 'admin':
+    role = normalize_text(session.get("user_role"))
+
+    if not is_pending_dm(role):
         flash("You are not allowed to perform this action", "danger")
         return redirect(url_for("pending_edits"))
 
+    allowed_division = normalize_division(get_division_by_role(role))
+
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
+
     try:
-        cursor.execute("SELECT * FROM project_edits_pending WHERE id=%s AND status='pending'", (pending_id,))
+        cursor.execute("""
+            SELECT * 
+            FROM project_edits_pending
+            WHERE id=%s AND status='pending'
+        """, (pending_id,))
         pending = cursor.fetchone()
+
         if not pending:
             flash("Pending edit not found.", "warning")
             return redirect(url_for("pending_edits"))
 
-        # ✅ Mark as rejected with approver_id & rejected_at timestamp
+        project_id = pending["project_id"]
+
+        cursor.execute("SELECT division FROM project_summary_table WHERE id=%s", (project_id,))
+        project_row = cursor.fetchone() or {}
+
+        change_data = safe_json_dict(pending.get("change_data"))
+        row_division = get_row_division(change_data, project_row.get("division", ""))
+
+        # ✅ Security check
+        if row_division != allowed_division:
+            flash("You can reject only your own division edits.", "danger")
+            return redirect(url_for("pending_edits"))
+
         cursor.execute("""
             UPDATE project_edits_pending
             SET status='rejected',
                 approver_id=%s,
                 rejected_at=NOW()
             WHERE id=%s
-        """, (session.get('user_id'), pending_id))
-        conn.commit()
+        """, (session.get("user_id"), pending_id))
 
-        # ✅ Add notification
         cursor.execute("""
             INSERT INTO notifications (user_to_notify, message, is_read)
             VALUES (%s, %s, 0)
@@ -3549,46 +3811,46 @@ def reject_edit(pending_id):
             pending["editor_user_id"],
             f"❌ Your edit for Project ID {pending['project_id']} has been rejected."
         ))
-        conn.commit()
 
+        conn.commit()
         flash("Edit rejected.", "danger")
 
     except Exception as e:
         conn.rollback()
         flash(f"Error rejecting edit: {str(e)}", "danger")
+
     finally:
         cursor.close()
         conn.close()
 
     return redirect(url_for("pending_edits"))
 
-
 # ---------------- Notifications (Admin) ----------------
 
 
-@app.route("/api/admin/unread_notifications")
-@requires_permission("admin")
-def api_admin_unread_notifications():
-    admin_id = session.get("user_id")
-    if not admin_id:
-        return jsonify([])
+# @app.route("/api/admin/unread_notifications")
+# @requires_permission("admin")
+# def api_admin_unread_notifications():
+#     admin_id = session.get("user_id")
+#     if not admin_id:
+#         return jsonify([])
 
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-    try:
-        cur.execute("""
-            SELECT id, message, created_at, related_pending_id
-            FROM notifications
-            WHERE (user_to_notify = %s OR user_to_notify = 0) 
-              AND is_read = 0
-            ORDER BY created_at DESC
-        """, (admin_id,))
-        notifications = cur.fetchall()
-    finally:
-        cur.close()
-        conn.close()
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+#     try:
+#         cur.execute("""
+#             SELECT id, message, created_at, related_pending_id
+#             FROM notifications
+#             WHERE (user_to_notify = %s OR user_to_notify = 0) 
+#               AND is_read = 0
+#             ORDER BY created_at DESC
+#         """, (admin_id,))
+#         notifications = cur.fetchall()
+#     finally:
+#         cur.close()
+#         conn.close()
 
-    return jsonify(notifications)
+#     return jsonify(notifications)
 
 
 # ---------------- Notifications (User) ----------------
@@ -3636,8 +3898,6 @@ def mark_notifications_read():
         conn.close()
 
     return jsonify({"status": "success"})
-
-
 
 
 # ---------------- Employee Dashboard ----------------
@@ -4709,10 +4969,9 @@ def full_master_incremental():
         return jsonify({"error": str(e)}), 500
 
 
-
-
-
-from werkzeug.exceptions import RequestEntityTooLarge
+@app.errorhandler(RequestEntityTooLarge)
+def handle_file_too_large(e):
+    return jsonify({"error": "File too large"}), 413
 
 @app.errorhandler(RequestEntityTooLarge)
 def handle_file_too_large(e):
@@ -4748,11 +5007,12 @@ def send_draft(project_id):
 
     # ---------------- Division ----------------
     division_name = data.get("division") or project.get("division") or "general"
-    safe_division = division_name.replace(" ", "_").lower()
+    # safe_division = division_name.replace(" ", "_").lower()
+    division_folder = (division_name or "").strip().lower()
 
     # ================= SAVE IMAGES =================
     if files:
-        upload_folder = os.path.join(app.static_folder, "uploads", "divisions", safe_division)
+        upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division_folder)
         os.makedirs(upload_folder, exist_ok=True)
 
         for i, file in enumerate(files, start=1):
@@ -4884,6 +5144,7 @@ def send_draft(project_id):
         # ================= DB =================
         pending_data = {
             "project_id": project_id,
+            "editor_user_id": session.get('user_id'),  # THIS IS REQUIRED
             "change_data": json.dumps(update_data),
             "status": "Pending",
             "created_at": now
@@ -4910,7 +5171,6 @@ def send_draft(project_id):
     finally:
         cur.close()
         conn.close()
-
 
 @app.context_processor
 def inject_notifications():

@@ -155,24 +155,26 @@
       </div>
 
       <div class="mb-4 text-start position-relative">
-  <label for="password" class="form-label">Password</label>
-  <input 
-    type="password" 
-    id="password" 
-    name="password" 
-    class="form-control" 
-    placeholder="Enter your password" 
-    required>
-
-  <!-- Eye Icon -->
-  <span 
-    class="position-absolute" 
-    onclick="togglePassword()" 
-    style="right: 15px; top: 45px; cursor: pointer; color:#2e7d32;">
-    <i id="eyeIcon" class="fas fa-eye"></i>
-  </span>
-</div>
-
+           <label for="password" class="form-label">Password</label>
+           <input 
+             type="password" 
+             id="password" 
+             name="password" 
+             class="form-control" 
+             placeholder="Enter your password" 
+             required>
+         
+           <!-- Eye Icon -->
+           <span 
+             class="position-absolute" 
+             onclick="togglePassword()" 
+             style="right: 15px; top: 45px; cursor: pointer; color:#2e7d32;">
+             <i id="eyeIcon" class="fas fa-eye"></i>
+           </span>
+         </div>
+           <div class="forgot mt-2">
+            <a href="{{ url_for('forgot_password') }}">Forgot Password?</a>
+          </div>
 
       <button type="submit" class="btn btn-primary w-100">Login</button>
     </form>

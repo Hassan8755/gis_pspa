@@ -1,182 +1,81 @@
 {% extends "base.html" %}
 {% block content %}
 
-<form id="projectForm" method="POST" enctype="multipart/form-data" action="/update_project/0">
-  <div class="container my-5">
-    <div class="card shadow-lg border-0 rounded-4">
-      <div class="card-header bg-primary text-white rounded-top-4 py-3">
-        <h3 class="mb-0 text-center">🛠️ Update Project</h3>
-      </div>
-
-      <div class="card-body p-4">
-
-        <h5 class="text-primary mb-3 border-bottom pb-2">🔹 Select Project</h5>
-
-        <!-- ✅ Hidden fields (ALWAYS submitted to backend) -->
-        <input type="hidden" name="zone" id="zoneHidden">
-        <input type="hidden" name="division" id="divisionHidden">
-        <input type="hidden" name="district" id="districtHidden">
-        <input type="hidden" name="tehsil" id="tehsilHidden">
-
-        <div class="row g-3 mb-4">
-
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">Zone</label>
-            <select id="zoneSelect" class="form-select">
-              <option value="">-- Select Zone --</option>
-            </select>
-          </div>
-
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">Division</label>
-            <select id="divisionSelect" class="form-select">
-              <option value="">-- Select Division --</option>
-            </select>
-          </div>
-
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">District</label>
-            <select id="districtSelect" class="form-select">
-              <option value="">-- Select District --</option>
-            </select>
-          </div>
-
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">Tehsil</label>
-            <select id="tehsilSelect" class="form-select">
-              <option value="">-- Select Tehsil --</option>
-            </select>
-          </div>
-
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">Category</label>
-            <select id="categorySelect" name="category" class="form-select">
-              <option value="">-- Select Category --</option>
-            </select>
-          </div>
-
-          <div class="col-md-6 mt-3">
-            <label class="form-label fw-semibold">Project Name</label>
-            <select id="projectSelect" name="project_id" class="form-select">
-              <option value="">-- Select Project --</option>
-            </select>
-          </div>
-
-          <div class="col-12 mb-3">
-            <button type="button" id="downloadMasterBtn" class="btn btn-primary">
-              ⬇️ Download Master Data
-            </button>
-            <button type="button" id="clearLocalDataBtn" class="btn btn-danger ms-2">
-              🗑️ Clear All Offline Data
-            </button>
-          </div>
-        </div>
-
-        <div class="row g-3 align-items-end">
-          <div class="col-lg-3 col-md-4 col-sm-6">
-            <label class="form-label fw-semibold">Plant Type</label>
-            <select name="plant_type" id="plantTypeFilter" class="form-select">
-              <option value="">Select Plant Type</option>
-              <option value="RO">RO</option>
-              <option value="UF">UF</option>
-              <option value="MF">MF</option>
-              <option value="Markaz">Markaz</option>
-              <option value="Surface Water">Surface Water</option>
-              <option value="Source">Source</option>
-            </select>
-          </div>
-
-          <div class="col-md-3 col-sm-6">
-            <button type="button" id="captureLocationBtn" class="btn btn-success w-100">
-              📍 Capture Location
-            </button>
-          </div>
-
-          <div class="col-md-3 col-sm-6">
-            <label class="form-label fw-semibold">Latitude</label>
-            <input type="text" id="latitude" name="latitude" class="form-control" readonly>
-          </div>
-
-          <div class="col-md-3 col-sm-6">
-            <label class="form-label fw-semibold">Longitude</label>
-            <input type="text" id="longitude" name="longitude" class="form-control" readonly>
-          </div>
-        </div>
-
-        <div id="projectFormContainer" class="mt-4">
-          <p class="text-muted">Select a project to edit its details...</p>
-        </div>
-
-        <input type="hidden" id="editorUserId" value="{{ session.get('user_id','') }}">
-
-        <div class="text-center mt-4">
-          <input type="hidden" name="action_type" value="pending">
-          <button type="submit" class="btn btn-success px-4 shadow-sm">💾 Save Changes</button>
-          <button type="button" id="saveDraftBtn" class="btn btn-warning px-4 ms-2">📥 Save Draft (Offline)</button>
-          <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary px-4 ms-2 shadow-sm">↩️ Cancel</a>
-        </div>
-
-      </div>
+<div class="container my-5">
+  <div class="card shadow-lg border-0 rounded-4">
+    <div class="card-header bg-primary text-white rounded-top-4 py-3">
+      <h3 class="mb-0 text-center">🛠️ Update Project</h3>
     </div>
-  </div>
-</form>
+    <div class="card-body p-4">
 
-<script>
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-let syncingProject = false;
+      <!-- ====================== 🔹 Select Project ====================== -->
+      <h5 class="text-primary mb-3 border-bottom pb-2">🔹 Select Project</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Zone</label>
+          <select id="zoneSelect" class="form-select">
+            <option value="">-- Select Zone --</option>
+           
+          </select>
+        </div>
 
-/* ========= Debug: if script breaks, you will see it ========= */
-window.addEventListener("error", (e) => {
-  console.error("JS Error:", e.message, e.filename, e.lineno);
-});
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Division</label>
+          <select id="divisionSelect" class="form-select">
+            <option value="">-- Select Division --</option>
+          </select>
+        </div>
 
-/* ========================= IndexedDB Helpers ========================= */
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">District</label>
+          <select id="districtSelect" class="form-select">
+            <option value="">-- Select District --</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Tehsil</label>
+          <select id="tehsilSelect" class="form-select">
+            <option value="">-- Select Tehsil --</option>
+          </select>
+        </div>
+
+
+        <div class="col-md-3">
+         <label class="form-label fw-semibold">Category</label>
+         <select id="categorySelect" class="form-select">
+           <option value="">-- Select Category --</option>
+         </select>
+        </div>
+
+
+        <div class="col-md-6 mt-3">
+          <label class="form-label fw-semibold">Project Name</label>
+          <select id="projectSelect" class="form-select">
+            <option value="">-- Select Project --</option>
+          </select>
+        </div>
+        <div class="col-12 mb-3">
+          <button type="button" id="downloadMasterBtn" class="btn btn-primary">
+            ⬇️ Download Master Data
+          </button>
+          <button id="clearLocalDataBtn" class="btn btn-danger mb-3">
+  🗑️ Clear All Offline Data
+</button>
+        </div>
+        
+      </div>
+     <script>
 function openDB() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("ProjectDB", 1);
-
-    request.onupgradeneeded = (event) => {
-      const db = event.target.result;
-
-      if (!db.objectStoreNames.contains("master_data")) {
-        const store = db.createObjectStore("master_data", { keyPath: "id" });
-        store.createIndex("zone", "zone", { unique: false });
-      }
-      if (!db.objectStoreNames.contains("drafts")) {
-        db.createObjectStore("drafts", { keyPath: "project_id" });
-      }
-    };
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror   = () => reject(request.error);
-  });
-}
-
-async function getAllMasterData() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction("master_data", "readonly");
-    const store = tx.objectStore("master_data");
-    const req = store.getAll();
-    req.onsuccess = () => { db.close(); resolve(req.result || []); };
-    req.onerror   = () => { db.close(); reject(req.error); };
-  });
-}
-
-async function saveMasterData(dataArray) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction("master_data", "readwrite");
-    const store = tx.objectStore("master_data");
-    dataArray.forEach(item => store.put(item));
-    tx.oncomplete = () => { db.close(); resolve(true); };
-    tx.onerror    = () => { db.close(); reject(tx.error); };
+    request.onsuccess = (e) => resolve(e.target.result);
+    request.onerror   = (e) => reject(e.target.error);
   });
 }
 
 async function clearObjectStore(storeName){
   const db = await openDB();
-  if (!db.objectStoreNames.contains(storeName)) { db.close(); return true; }
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, "readwrite");
     const store = tx.objectStore(storeName);
@@ -187,365 +86,874 @@ async function clearObjectStore(storeName){
   });
 }
 
-async function getLastIdFromDB(){
-  const data = await getAllMasterData();
-  if (!data.length) return 0;
-  return Math.max(...data.map(d => Number(d.id) || 0));
-}
+document.getElementById("clearLocalDataBtn").addEventListener("click", async ()=> {
+  if(!confirm("⚠️ Are you sure you want to delete all offline data?")) return;
 
-/* ========================= Utilities ========================= */
-function normalize(s) { return String(s || "").trim().toLowerCase(); }
+  try{
+    // localStorage clear
+    localStorage.clear();
 
-function canonicalCategory(v){
-  const s = normalize(v);
-  if (!s) return "";
-  if (s === "standalone" || s === "stand alone" || s === "stand-alone") return "stand alone";
-  return s;
-}
+    // IndexedDB stores clear
+    await clearObjectStore("master_data");
+    await clearObjectStore("drafts"); // agar drafts bhi clear karne hain
 
-function titleCase(s){
-  return String(s || "")
-    .split(" ")
-    .filter(Boolean)
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-function uniq(arr) {
-  return [...new Set(arr.filter(Boolean).map(v => String(v).trim()))];
-}
-
-function resetSelect(sel, placeholder) {
-  sel.innerHTML = `<option value="">${placeholder}</option>`;
-}
-
-function setOptions(sel, values, opts={}) {
-  const { transformValue=null, transformLabel=null } = opts;
-
-  values.forEach(v => {
-    const raw = String(v || "").trim();
-    if (!raw) return;
-
-    const val = transformValue ? transformValue(raw) : raw;
-    const label = transformLabel ? transformLabel(raw) : raw;
-
-    if (!Array.from(sel.options).some(o => normalize(o.value) === normalize(val))) {
-      sel.add(new Option(label, val));
-    }
-  });
-}
-
-function setSelectValueSafe(selectEl, value) {
-  const val = String(value || "").trim();
-  if (!val) { selectEl.value = ""; return; }
-
-  selectEl.value = val;
-  if (selectEl.value === val) return;
-
-  const opts = Array.from(selectEl.options);
-  const found = opts.find(o => normalize(o.value) === normalize(val));
-  if (found) { selectEl.value = found.value; return; }
-
-  const opt = new Option(val, val);
-  selectEl.add(opt);
-  selectEl.value = val;
-}
-
-function safeParseList(x){
-  if (Array.isArray(x)) return x;
-  if (typeof x === "string") {
-    try { const j = JSON.parse(x); return Array.isArray(j) ? j : []; }
-    catch { return []; }
+    alert("✅ Offline data cleared (master_data + drafts + localStorage)!");
+    const data = await getMasterDataFromDB();
+alert("After clear, master_data count: " + data.length);
+    location.reload();
+  }catch(err){
+    console.error(err);
+    alert("❌ Failed to clear offline data: " + err);
   }
-  return [];
+  
+});
+</script>
+
+      
+
+
+      
+
+
+      
+
+      <!-- ====================== 🔹 Project Form ====================== -->
+      <form id="projectForm" method="POST" enctype="multipart/form-data" action="/update_project/0">
+<!-- 🔹 Default action added so POST always works even if no project selected -->
+
+
+        
+         <div class="col-lg-3 col-md-4 col-sm-6">
+           <label class="form-label fw-semibold">Plant Type</label>
+           <select name="plant_type" id="plantTypeFilter" class="form-select">
+             <option value="">Select Plant Type</option>
+             <option value="RO">RO</option>
+             <option value="UF">UF</option>
+             <option value="MF">MF</option>
+             <option value="Markaz">Markaz</option>
+             <option value="Surface Water">Surface Water</option>
+             <option value="Source">Source</option>
+           </select>
+         </div>
+
+         <div class="row mt-3">
+
+            <div class="col-md-4 d-flex align-items-end">
+             <button type="button" id="captureLocationBtn" class="btn btn-success w-100">
+               📍 Capture Location
+             </button>
+           </div>
+           <div class="col-md-4">
+             <label class="form-label fw-semibold">Latitude</label>
+             <input type="text" id="latitude" name="latitude" class="form-control" readonly>
+           </div>
+         
+           <div class="col-md-4">
+             <label class="form-label fw-semibold">Longitude</label>
+             <input type="text" id="longitude" name="longitude" class="form-control" readonly>
+           </div>
+         
+           
+         </div>
+<script>
+document.addEventListener("click", function (e) {
+
+  if (e.target.id !== "captureLocationBtn") return;
+
+  const latitudeInput = document.getElementById("latitude");
+  const longitudeInput = document.getElementById("longitude");
+  const projectId = document.getElementById("projectSelect").value;
+
+  if (!projectId) {
+    alert("⚠️ Please select a project first.");
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    alert("❌ GPS not supported.");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async function (position) {
+        const lat = position.coords.latitude.toFixed(6);
+        const lng = position.coords.longitude.toFixed(6);
+
+        const latitudeInput = document.getElementById("latitude");
+        const longitudeInput = document.getElementById("longitude");
+
+        // Set captured values
+        latitudeInput.value = lat;
+        longitudeInput.value = lng;
+
+        // 🔒 Lock the fields completely
+        latitudeInput.readOnly = true;
+        longitudeInput.readOnly = true;
+
+        // Optional: add visual cue that field is locked
+        latitudeInput.style.backgroundColor = "#e9ecef";
+        longitudeInput.style.backgroundColor = "#e9ecef";
+        latitudeInput.style.cursor = "not-allowed";
+        longitudeInput.style.cursor = "not-allowed";
+
+        // Save to DB via AJAX
+        const res = await fetch("/update_project_location", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                project_id: document.getElementById("projectSelect").value,
+                latitude: lat,
+                longitude: lng
+            })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+            alert("✅ Location captured & saved. Latitude/Longitude locked!");
+        } else {
+            alert("❌ DB update failed.");
+        }
+    },
+    function () { alert("❌ Please enable GPS permission."); },
+    { enableHighAccuracy: true, timeout: 10000 }
+);
+
+});
+</script>
+     
+
+        <div id="projectFormContainer">
+          <!-- Project form will be dynamically loaded here via JS -->
+          <p class="text-muted">Select a project to edit its details...</p>
+        </div>
+
+        <div class="text-center mt-4">
+          <input type="hidden" name="action_type" value="pending">
+<!-- 🔹 Non-admin users ke liye action_type set -->
+
+          <button type="submit" class="btn btn-success px-4 shadow-sm">💾 Save Changes</button>
+          <button type="button" id="saveDraftBtn"
+              class="btn btn-warning px-4 ms-2">
+              📥 Save Draft (Offline)
+           </button>
+          <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary px-4 ms-2 shadow-sm">↩️ Cancel</a>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
+
+<!-- ====================== 🔹 JS: Dependent Dropdowns + Load Project ====================== -->
+<script>
+// ================= IndexedDB Helper =================
+function openDB() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open("ProjectDB", 1);
+
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+
+            if (!db.objectStoreNames.contains("master_data")) {
+                const store = db.createObjectStore("master_data", { keyPath: "id" });
+                store.createIndex("zone", "zone", { unique: false });
+            }
+
+            if (!db.objectStoreNames.contains("drafts")) {
+                db.createObjectStore("drafts", { keyPath: "project_id" });
+            }
+        };
+
+        request.onsuccess = (event) => resolve(event.target.result);
+        request.onerror  = (event) => reject(event.target.error);
+    });
 }
 
-function syncHiddenLocationFields() {
+// ================= Save Master Data =================
+async function saveMasterData(dataArray) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("master_data", "readwrite");
+        const store = tx.objectStore("master_data");
+
+        dataArray.forEach(item => store.put(item));
+
+        tx.oncomplete = () => resolve(true);
+        tx.onerror    = () => reject(tx.error);
+    });
+}
+
+// ================= Get All Master Data =================
+async function getMasterDataFromDB(){
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction("master_data", "readonly");
+        const store = tx.objectStore("master_data");
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror   = () => reject(req.error);
+    });
+}
+
+// ================= Get Last ID =================
+async function getLastIdFromDB(){
+    const data = await getMasterDataFromDB();
+    if (!data.length) return 0;
+    return Math.max(...data.map(d => Number(d.id) || 0));
+}
+
+// ================= Check IndexedDB (Debug) =================
+async function checkMasterData() {
+    try {
+        const data = await getMasterDataFromDB();
+        console.log("✅ MASTER_DATA in IndexedDB:", data);
+        alert(`IndexedDB has ${data.length} projects`);
+    } catch (err) {
+        console.error("❌ IndexedDB check failed:", err);
+    }
+}
+
+// ================= DOM Ready =================
+document.addEventListener("DOMContentLoaded", async () => {
+
+    // 🔹 Just DB check
+    try {
+        const db = await openDB();
+        console.log("✅ IndexedDB ready", db);
+    } catch (err) {
+        console.error("❌ IndexedDB failed", err);
+    }
+
+    // 🔹 Download Master Button
+    const btn = document.getElementById("downloadMasterBtn");
+    if (!btn) return;
+
+    btn.addEventListener("click", async () => {
+        try {
+            const lastId = await getLastIdFromDB();
+
+            const res = await fetch(`/db/full_master_incremental?last_id=${lastId}`);
+            if (!res.ok) throw new Error("Server not responding");
+
+            const newData = await res.json();
+            if (!Array.isArray(newData) || !newData.length) {
+                alert("✅ Already up to date");
+                return;
+            }
+
+            // Save to IndexedDB
+            await saveMasterData(newData);
+
+            // Load zones AFTER save
+            if (typeof loadZonesOffline === "function") {
+                await loadZonesOffline();
+            }
+
+            alert(`✅ ${newData.length} new projects downloaded`);
+        } catch (err) {
+            console.error("❌ FULL ERROR 👉", err);
+            alert(err.message || "Sync failed");
+        }
+    });
+
+    // 🔹 Optional: auto check
+    // checkMasterData();
+});
+</script>
+
+
+
+
+
+
+<script>
+document.addEventListener("DOMContentLoaded", async function () {
+
+  // ================== DOM Refs ==================
   const zoneSelect = document.getElementById("zoneSelect");
   const divisionSelect = document.getElementById("divisionSelect");
   const districtSelect = document.getElementById("districtSelect");
   const tehsilSelect = document.getElementById("tehsilSelect");
+  const categorySelect = document.getElementById("categorySelect");
+  const projectSelect = document.getElementById("projectSelect");
 
-  document.getElementById("zoneHidden").value = zoneSelect?.value || "";
-  document.getElementById("divisionHidden").value = divisionSelect?.value || "";
-  document.getElementById("districtHidden").value = districtSelect?.value || "";
-  document.getElementById("tehsilHidden").value = tehsilSelect?.value || "";
-}
+  const projectForm = document.getElementById("projectForm");
+  const projectFormContainer = document.getElementById("projectFormContainer");
 
-/* ========================= Image preview helper ========================= */
-function setPreview(inputEl, previewId, existingImagesContainer) {
-  const previewEl = document.getElementById(previewId);
-  if (!inputEl || !previewEl) return;
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-  inputEl.onchange = null;
-  inputEl.addEventListener("change", () => {
-    previewEl.innerHTML = "";
+  // ================== IndexedDB Data Helper ==================
+  async function getMasterData(){
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("master_data", "readonly");
+      const store = tx.objectStore("master_data");
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror   = () => reject(req.error);
+    });
+  }
 
-    const file = inputEl.files && inputEl.files[0];
-    if (!file) return;
+  // ✅ Zones loader
+  window.loadZonesOffline = async function (){
+    const data = await getMasterData();
+    if(!data.length){
+      console.warn("❌ MASTER_DATA empty");
+      return;
+    }
+    const zones = [...new Set(data.map(d=>d.zone).filter(Boolean))];
+    zoneSelect.innerHTML = '<option value="">-- Select Zone --</option>';
+    zones.forEach(z=>zoneSelect.add(new Option(z,z)));
+  };
 
-    if (file.size > MAX_FILE_SIZE) {
-      alert(`⚠️ File "${file.name}" exceeds 10MB`);
-      inputEl.value = "";
+  // ================== Ensure master data exists ==================
+  try {
+    const data0 = await getMasterData();
+    console.log("📦 Data for zones:", data0.length);
+
+   // if(!data0.length){
+   //   const res = await fetch("/db/full_master_incremental?last_id=0");
+   //   const serverData = await res.json();
+   //   if(Array.isArray(serverData) && serverData.length){
+    //    await saveMasterData(serverData);
+   //   }
+   // }
+
+    await loadZonesOffline();
+  } catch (err) {
+    console.error("❌ Master data load failed:", err);
+  }
+
+  // ================== Dropdown chain ==================
+  zoneSelect.addEventListener("change", async ()=>{
+    const zone = zoneSelect.value;
+    const data = await getMasterData();
+
+    const divisions = [...new Set(
+      data.filter(d=>d.zone===zone).map(d=>d.division).filter(Boolean)
+    )];
+
+    divisionSelect.innerHTML='<option value="">-- Select Division --</option>';
+    districtSelect.innerHTML='<option value="">-- Select District --</option>';
+    tehsilSelect.innerHTML='<option value="">-- Select Tehsil --</option>';
+    categorySelect.innerHTML='<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML='<option value="">-- Select Project --</option>';
+
+    divisions.forEach(d=>divisionSelect.add(new Option(d,d)));
+  });
+
+  divisionSelect.addEventListener("change", async ()=>{
+    const data = await getMasterData();
+    const districts = [...new Set(
+      data.filter(d =>
+        d.zone===zoneSelect.value &&
+        d.division===divisionSelect.value
+      ).map(d=>d.district).filter(Boolean)
+    )];
+
+    districtSelect.innerHTML='<option value="">-- Select District --</option>';
+    tehsilSelect.innerHTML='<option value="">-- Select Tehsil --</option>';
+    categorySelect.innerHTML='<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML='<option value="">-- Select Project --</option>';
+
+    districts.forEach(d=>districtSelect.add(new Option(d,d)));
+  });
+
+  districtSelect.addEventListener("change", async ()=>{
+    const data = await getMasterData();
+    const tehsils=[...new Set(
+      data.filter(d =>
+        d.zone===zoneSelect.value &&
+        d.division===divisionSelect.value &&
+        d.district===districtSelect.value
+      ).map(d=>d.tehsil).filter(Boolean)
+    )];
+
+    tehsilSelect.innerHTML='<option value="">-- Select Tehsil --</option>';
+    categorySelect.innerHTML='<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML='<option value="">-- Select Project --</option>';
+
+    tehsils.forEach(t=>tehsilSelect.add(new Option(t,t)));
+  });
+
+  tehsilSelect.addEventListener("change", async ()=>{
+    const data = await getMasterData();
+
+    categorySelect.innerHTML = '<option value="">-- Select Category --</option>';
+    projectSelect.innerHTML  = '<option value="">-- Select Project --</option>';
+
+    const seen = new Set();
+    const cats = [];
+
+    data.forEach(d => {
+      if (
+        d.zone === zoneSelect.value &&
+        d.division === divisionSelect.value &&
+        d.district === districtSelect.value &&
+        d.tehsil === tehsilSelect.value
+      ) {
+        const raw = (d.category || "").trim();
+        const key = raw.toLowerCase();
+        if (raw && !seen.has(key)) {
+          seen.add(key);
+          cats.push(raw);
+        }
+      }
+    });
+
+    cats.forEach(c => categorySelect.add(new Option(c, c)));
+  });
+
+  categorySelect.addEventListener("change", async ()=>{
+    const data = await getMasterData();
+
+    projectSelect.innerHTML = '<option value="">-- Select Project --</option>';
+
+    const selectedCat = (categorySelect.value || "").toLowerCase().trim();
+
+    const projects = data.filter(d =>
+      d.zone === zoneSelect.value &&
+      d.division === divisionSelect.value &&
+      d.district === districtSelect.value &&
+      d.tehsil === tehsilSelect.value &&
+      ((d.category || "").toLowerCase().trim() === selectedCat)
+    );
+
+    projects.forEach(p=>{
+      projectSelect.add(new Option(p.name || p.project_name, p.id));
+    });
+  });
+
+  // ================== Cluster Blocks ==================
+  const cluster_blocks = [
+    {title:"Construction & Civil Work – 25%", items:[
+      {label:"Site handed over", percent:1, name:"cluster_civil_1"},
+      {label:"Excavation", percent:1, name:"cluster_civil_2"},
+      {label:"Brick work", percent:5, name:"cluster_civil_3"},
+      {label:"Roof", percent:3, name:"cluster_civil_4"},
+      {label:"Tubewell", percent:3, name:"cluster_civil_5"},
+      {label:"Solar Installation", percent:5, name:"cluster_civil_6"},
+      {label:"Water Treatment", percent:5, name:"cluster_civil_7"},
+      {label:"Plastering", percent:1, name:"cluster_civil_8"},
+      {label:"Fixtures", percent:1, name:"cluster_civil_9"}
+    ]},
+    {title:"OHR – 25%", items:[
+      {label:"Excavation & Preparation", percent:5, name:"cluster_ohr_1"},
+      {label:"Foundation", percent:5, name:"cluster_ohr_2"},
+      {label:"Structure", percent:5, name:"cluster_ohr_3"},
+      {label:"Utilities", percent:5, name:"cluster_ohr_4"},
+      {label:"Finishing", percent:5, name:"cluster_ohr_5"}
+    ]},
+    {title:"Pipeline – 20%", items:[
+      {label:"Excavation", percent:5, name:"cluster_pipeline_1"},
+      {label:"Pipeline Installation", percent:10, name:"cluster_pipeline_2"},
+      {label:"Backfilling", percent:5, name:"cluster_pipeline_3"}
+    ]},
+    {title:"Markaz – 20%", items:[
+      {label:"Site Handed Over", percent:1, name:"cluster_markaz_1"},
+      {label:"Excavation", percent:5, name:"cluster_markaz_2"},
+      {label:"Brick Work", percent:5, name:"cluster_markaz_3"},
+      {label:"Tank Installation", percent:2, name:"cluster_markaz_4"},
+      {label:"Roof", percent:3, name:"cluster_markaz_5"},
+      {label:"Plastering", percent:2, name:"cluster_markaz_6"},
+      {label:"Fixtures", percent:1, name:"cluster_markaz_7"},
+      {label:"Finishing", percent:1, name:"cluster_markaz_8"}
+    ]},
+    {title:"Electrical – 5%", items:[
+      {label:"Internal Electrification", percent:1.25, name:"cluster_electricity_1"},
+      {label:"Transformer", percent:1.25, name:"cluster_electricity_2"},
+      {label:"DN Applied", percent:1.25, name:"cluster_electricity_3"},
+      {label:"Meters", percent:1.25, name:"cluster_electricity_4"}
+    ]},
+    {title:"Testing & Commissioning – 5%", items:[
+      {label:"Testing &Commissioning", percent:5, name:"cluster_commissioning"}
+    ]}
+  ];
+
+  // ================== Image preview helper ==================
+  function setPreview(inputEl, previewId, existingImagesContainer) {
+    const previewEl = document.getElementById(previewId);
+    if (!inputEl || !previewEl) return;
+
+    inputEl.onchange = null; // avoid multiple binds
+    inputEl.addEventListener("change", () => {
+      previewEl.innerHTML = "";
+
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+
+      if (file.size > MAX_FILE_SIZE) {
+        alert(`⚠️ File "${file.name}" exceeds 10MB`);
+        inputEl.value = "";
+        return;
+      }
+
+      const img = document.createElement("img");
+      img.src = URL.createObjectURL(file);
+      img.style.width = "100%";
+      img.style.maxHeight = "140px";
+      img.style.objectFit = "cover";
+      img.className = "rounded shadow-sm";
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "btn btn-sm btn-danger mt-2";
+      removeBtn.textContent = "Remove";
+      removeBtn.onclick = () => {
+        URL.revokeObjectURL(img.src);
+        inputEl.value = "";
+        previewEl.innerHTML = "";
+      };
+
+      previewEl.appendChild(img);
+      previewEl.appendChild(removeBtn);
+
+      if (existingImagesContainer) existingImagesContainer.innerHTML = "";
+    });
+  }
+
+  // ================== Render Project Form ==================
+  projectSelect.addEventListener("change", async () => {
+    const projectId = projectSelect.value;
+
+    if (!projectId) {
+      projectFormContainer.innerHTML = `<p class="text-muted">Select a project to edit its details...</p>`;
+      projectForm.action = `/update_project/0`;
       return;
     }
 
-    const img = document.createElement("img");
-    img.src = URL.createObjectURL(file);
-    img.style.width = "100%";
-    img.style.maxHeight = "140px";
-    img.style.objectFit = "cover";
-    img.className = "rounded shadow-sm";
+    projectForm.action = `/update_project/${projectId}`;
 
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "btn btn-sm btn-danger mt-2";
-    removeBtn.textContent = "Remove";
-    removeBtn.onclick = () => {
-      URL.revokeObjectURL(img.src);
-      inputEl.value = "";
-      previewEl.innerHTML = "";
-    };
+    const data = await getMasterData();
+    const project = data.find(p => p.id == projectId);
 
-    previewEl.appendChild(img);
-    previewEl.appendChild(removeBtn);
+    if(!project){
+      alert("❌ Project data not available offline");
+      return;
+    }
 
-    if (existingImagesContainer) existingImagesContainer.innerHTML = "";
-  });
-}
+    const plantTypeSelect = document.getElementById("plantTypeFilter");
+    if (plantTypeSelect && project.plant_type) {
+      plantTypeSelect.value = project.plant_type;
+    }
 
-/* ========================= Render Project Form (SAFE KEYS) ========================= */
-function renderProjectForm(project) {
-  const projectFormContainer = document.getElementById("projectFormContainer");
-  const attachments = safeParseList(project.attachments || project.images || project.attachments_list || []);
+    const attachments = project.attachments || project.images || [];
 
-  const category = canonicalCategory(project.category);
+    if((project.category || "").toLowerCase() === "cluster") {
 
-  if (category === "cluster") {
-    const cluster_blocks = [
-      {title:"Construction & Civil Work", items:[
-        {label:"Site handed over", percent:1, name:"cluster_civil_1"},
-        {label:"Excavation", percent:1, name:"cluster_civil_2"},
-        {label:"Brick work", percent:5, name:"cluster_civil_3"},
-        {label:"Roof", percent:3, name:"cluster_civil_4"},
-        {label:"Tubewell", percent:3, name:"cluster_civil_5"},
-        {label:"Solar Installation", percent:5, name:"cluster_civil_6"},
-        {label:"Water Treatment", percent:5, name:"cluster_civil_7"},
-        {label:"Plastering", percent:1, name:"cluster_civil_8"},
-        {label:"Fixtures", percent:1, name:"cluster_civil_9"}
-      ]},
-      {title:"OHR", items:[
-        {label:"Excavation & Preparation", percent:5, name:"cluster_ohr_1"},
-        {label:"Foundation", percent:5, name:"cluster_ohr_2"},
-        {label:"Structure", percent:5, name:"cluster_ohr_3"},
-        {label:"Utilities", percent:5, name:"cluster_ohr_4"},
-        {label:"Finishing", percent:5, name:"cluster_ohr_5"}
-      ]},
-      {title:"Pipeline", items:[
-        {label:"Excavation", percent:5, name:"cluster_pipeline_1"},
-        {label:"Pipeline Installation", percent:10, name:"cluster_pipeline_2"},
-        {label:"Backfilling", percent:5, name:"cluster_pipeline_3"}
-      ]},
-      {title:"Markaz", items:[
-        {label:"Site Handed Over", percent:1, name:"cluster_markaz_1"},
-        {label:"Excavation", percent:5, name:"cluster_markaz_2"},
-        {label:"Brick Work", percent:5, name:"cluster_markaz_3"},
-        {label:"Tank Installation", percent:2, name:"cluster_markaz_4"},
-        {label:"Roof", percent:3, name:"cluster_markaz_5"},
-        {label:"Plastering", percent:2, name:"cluster_markaz_6"},
-        {label:"Fixtures", percent:1, name:"cluster_markaz_7"},
-        {label:"Finishing", percent:1, name:"cluster_markaz_8"}
-      ]},
-      {title:"Electrical", items:[
-        {label:"Internal Electrification", percent:1.25, name:"cluster_electricity_1"},
-        {label:"Transformer", percent:1.25, name:"cluster_electricity_2"},
-        {label:"DN Applied", percent:1.25, name:"cluster_electricity_3"},
-        {label:"Meters", percent:1.25, name:"cluster_electricity_4"}
-      ]},
-      {title:"Testing & Commissioning", items:[
-        {label:"Testing & Commissioning", percent:5, name:"cluster_commissioning"}
-      ]}
-    ];
+      projectFormContainer.innerHTML = `
+        <h5 class="text-primary mb-3">🖼️ Project Images (Image1, Image2, Image3)</h5>
 
-    projectFormContainer.innerHTML = `
-      <h5 class="text-primary mb-3">🖼️ Project Images</h5>
-
-      <div class="row g-3 mb-3" id="imageSlots">
-        <div class="col-md-4">
-          <label class="form-label fw-semibold">Image 1</label>
-          <input type="file" name="image1" id="image1Input" class="form-control" accept="image/*" capture="environment">
-          <div class="mt-2" id="image1Preview"></div>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label fw-semibold">Image 2</label>
-          <input type="file" name="image2" id="image2Input" class="form-control" accept="image/*" capture="environment">
-          <div class="mt-2" id="image2Preview"></div>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label fw-semibold">Image 3</label>
-          <input type="file" name="image3" id="image3Input" class="form-control" accept="image/*" capture="environment">
-          <div class="mt-2" id="image3Preview"></div>
-        </div>
-      </div>
-
-      <div class="row" id="existingImages">
-        ${attachments.map(img => `
-          <div class="col-md-3 text-center mb-3 existing-image">
-            <img src="/static/uploads/divisions/${(project.division || "").toLowerCase()}/${img}"
-                 class="img-fluid rounded shadow-sm"
-                 style="height:120px; object-fit:cover;">
+        <div class="row g-3 mb-3" id="imageSlots">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Image 1</label>
+            <input type="file" name="images" id="image1Input" class="form-control" accept="image/*" capture="environment">
+            <div class="mt-2" id="image1Preview"></div>
           </div>
-        `).join("")}
-      </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Image 2</label>
+            <input type="file" name="images" id="image2Input" class="form-control" accept="image/*" capture="environment">
+            <div class="mt-2" id="image2Preview"></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Image 3</label>
+            <input type="file" name="images" id="image3Input" class="form-control" accept="image/*" capture="environment">
+            <div class="mt-2" id="image3Preview"></div>
+          </div>
+        </div>
 
-      <h6 class="fw-bold text-end">Total Cluster Progress: <span id="clusterTotal">0%</span></h6>
+        <div class="row" id="existingImages">
+          ${attachments.map(img => `
+            <div class="col-md-3 text-center mb-3 existing-image">
+              <img src="/static/uploads/divisions/${(project.division || "").toLowerCase()}/${img}"
+                   class="img-fluid rounded shadow-sm"
+                   style="height:120px; object-fit:cover;">
+            </div>
+          `).join("")}
+        </div>
 
-      <div class="row">
-        ${cluster_blocks.map(block => `
-          <div class="col-md-3">
-            <div class="card shadow-sm mb-3">
-              <div class="card-header fw-bold">${block.title}</div>
-              <div class="card-body">
-                ${block.items.map(item => `
-                  <div class="form-check">
-                    <input class="form-check-input clusterCheck" type="checkbox"
-                           name="${item.name}" value="1"
-                           data-percent="${item.percent}"
-                           ${(Number(project[item.name]) > 0) ? "checked" : ""}>
-                    <label class="form-check-label">${item.label}</label>
-                  </div>
-                `).join("")}
+        <h6 class="fw-bold text-end">Total Cluster Progress: <span id="clusterTotal">0%</span></h6>
+        <h5 class="text-primary mb-3 border-bottom pb-2">📊 Cluster Based:Project Progress</h5>
+
+        <div class="row">
+          ${cluster_blocks.map(block => `
+            <div class="col-md-3">
+              <div class="card shadow-sm mb-3">
+                <div class="card-header fw-bold">
+                  ${block.title.replace(/–\s*\d+%/, "")}
+                </div>
+                <div class="card-body">
+                  ${block.items.map(item => `
+                    <div class="form-check">
+                      <input class="form-check-input clusterCheck" type="checkbox"
+                             name="${item.name}" value="1"
+                             data-percent="${item.percent}"
+                             ${project[item.name] > 0 ? "checked" : ""}>
+                      <label class="form-check-label">${item.label}</label>
+                    </div>
+                  `).join("")}
+                </div>
               </div>
             </div>
-          </div>
-        `).join("")}
-      </div>
-    `;
+          `).join("")}
+        </div>
+      `;
 
-    const clusterChecks = document.querySelectorAll(".clusterCheck");
-    const clusterTotalDisplay = document.getElementById("clusterTotal");
-    function updateClusterTotal() {
-      let total = 0;
-      clusterChecks.forEach(cb => { if (cb.checked) total += parseFloat(cb.dataset.percent) || 0; });
-      clusterTotalDisplay.textContent = total.toFixed(2) + "%";
+      const clusterChecks = document.querySelectorAll(".clusterCheck");
+      const clusterTotalDisplay = document.getElementById("clusterTotal");
+
+      function updateClusterTotal() {
+        let total = 0;
+        clusterChecks.forEach(cb => {
+          if(cb.checked) total += parseFloat(cb.dataset.percent)||0;
+        });
+        clusterTotalDisplay.textContent = total.toFixed(2) + "%";
+      }
+
+      clusterChecks.forEach(cb => cb.addEventListener("change", updateClusterTotal));
+      updateClusterTotal();
+
+    } else {
+
+      const civilNames = ["1. Site handed over","2. Tubewell Boring","3. Excavation","4. Brick work","5. Roof Concreting/Prefab","6. Plastering & Flooring","7. Fixtures/Prefab","8. Finishing/Injection"];
+      const civilPerc = [10,15,5,20,20,10,10,10];
+
+      const elecNames = ["1. Internal Electrification","2. Transformer","3. DN Applied","4. Provision of Meters"];
+      const elecPerc = [25,25,25,25]; // ✅ FIXED
+
+      projectFormContainer.innerHTML = `
+        <h5 class="text-primary mb-3">🖼️ Project Images (Image1, Image2, Image3)</h5>
+
+        <div class="row g-3 mb-3" id="imageSlots">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Image 1</label>
+            <input type="file" name="images" id="image1Input" class="form-control" accept="image/*" capture="environment">
+            <div class="mt-2" id="image1Preview"></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Image 2</label>
+            <input type="file" name="images" id="image2Input" class="form-control" accept="image/*" capture="environment">
+            <div class="mt-2" id="image2Preview"></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Image 3</label>
+            <input type="file" name="images" id="image3Input" class="form-control" accept="image/*" capture="environment">
+            <div class="mt-2" id="image3Preview"></div>
+          </div>
+        </div>
+
+        <div class="row" id="existingImages">
+          ${attachments.map(img => `
+            <div class="col-md-3 text-center mb-3 existing-image">
+              <img src="/static/uploads/divisions/${(project.division || "").toLowerCase()}/${img}"
+                   class="img-fluid rounded shadow-sm"
+                   style="height:120px; object-fit:cover;">
+            </div>
+          `).join("")}
+        </div>
+
+        <h5 class="text-primary mb-3">📊 Stand Alone: Project Progress</h5>
+
+        <div class="card p-3 mb-3">
+          <h6>Civil Work</h6>
+          ${civilNames.map((name,i)=>`
+            <div class="form-check">
+              <input class="form-check-input civilCheck" type="checkbox"
+                     name="civil_work_${i+1}" value="1"
+                     data-percent="${civilPerc[i]}"
+                     ${project[`civil_work_${i+1}`] > 0 ? "checked" : ""}>
+              <label class="form-check-label">${name}</label>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card p-3 mb-3">
+          <h6>Electricity</h6>
+          ${elecNames.map((name,i)=>`
+            <div class="form-check">
+              <input class="form-check-input electricCheck" type="checkbox"
+                     name="electricity_${i+1}" value="1"
+                     data-percent="${elecPerc[i]}"
+                     ${project[`electricity_${i+1}`] > 0 ? "checked" : ""}>
+              <label class="form-check-label">${name}</label>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card p-3 mb-3">
+          <h6>FP Installation</h6>
+          <div class="form-check">
+            <input class="form-check-input fpCheck" type="checkbox" name="fp_1" data-percent="10" ${project.fp_1>0?"checked":""}>
+            <label class="form-check-label">Shift to Site</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input fpCheck" type="checkbox" name="fp_2" data-percent="20" ${project.fp_2>0?"checked":""}>
+            <label class="form-check-label">Installation</label>
+          </div>
+        </div>
+
+        <div class="card p-3 mb-3">
+          <h6>Solar Installation</h6>
+          <div class="form-check">
+            <input class="form-check-input solarCheck" type="checkbox" name="solar_1" data-percent="1" ${project.solar_1>0?"checked":""}>
+            <label class="form-check-label">Shift to Site</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input solarCheck" type="checkbox" name="solar_2" data-percent="2" ${project.solar_2>0?"checked":""}>
+            <label class="form-check-label">Frame Structure Development</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input solarCheck" type="checkbox" name="solar_3" data-percent="2" ${project.solar_3>0?"checked":""}>
+            <label class="form-check-label">Installation</label>
+          </div>
+        </div>
+
+        <div class="card p-3 mb-3">
+          <h6>Commissioned</h6>
+          <div class="form-check">
+            <input class="form-check-input commCheck" type="checkbox" name="commissioned" value="1" ${project.commissioned>0?"checked":""}>
+            <label class="form-check-label">Commissioned</label>
+          </div>
+        </div>
+      `;
     }
-    clusterChecks.forEach(cb => cb.addEventListener("change", updateClusterTotal));
-    updateClusterTotal();
 
-  } else {
-    const civilNames = [
-      "1. Site handed over","2. Tubewell Boring","3. Excavation","4. Brick work",
-      "5. Roof Concreting/Prefab","6. Plastering & Flooring","7. Fixtures/Prefab","8. Finishing/Injection"
-    ];
-    const civilPerc = [10,15,5,20,20,10,10,10];
+    // ✅ Preview bind AFTER render
+    const existingImagesContainer = document.getElementById("existingImages");
+    setPreview(document.getElementById("image1Input"), "image1Preview", existingImagesContainer);
+    setPreview(document.getElementById("image2Input"), "image2Preview", existingImagesContainer);
+    setPreview(document.getElementById("image3Input"), "image3Preview", existingImagesContainer);
+  });
 
-    const elecNames = ["1. Internal Electrification","2. Transformer","3. DN Applied","4. Provision of Meters"];
-    const elecPerc  = [25,25,25,25];
+  // ================== Submit validation (NO DataTransfer) ==================
+  projectForm.addEventListener("submit", function(e) {
+    const projectId = projectSelect.value;
+    if (!projectId) {
+      e.preventDefault();
+      alert("⚠️ Please select a project before saving changes");
+      return;
+    }
+    // ✅ DataTransfer removed because we are using 3 separate file inputs
+  });
 
-    projectFormContainer.innerHTML = `
-      <h5 class="text-primary mb-3">🖼️ Project Images</h5>
+});
+</script>
 
-      <div class="row g-3 mb-3" id="imageSlots">
-        <div class="col-md-4">
-          <label class="form-label fw-semibold">Image 1</label>
-          <input type="file" name="image1" id="image1Input" class="form-control" accept="image/*" capture="environment">
-          <div class="mt-2" id="image1Preview"></div>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label fw-semibold">Image 2</label>
-          <input type="file" name="image2" id="image2Input" class="form-control" accept="image/*" capture="environment">
-          <div class="mt-2" id="image2Preview"></div>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label fw-semibold">Image 3</label>
-          <input type="file" name="image3" id="image3Input" class="form-control" accept="image/*" capture="environment">
-          <div class="mt-2" id="image3Preview"></div>
-        </div>
-      </div>
+<script>
+document.getElementById("saveDraftBtn").addEventListener("click", async () => {
 
-      <div class="row" id="existingImages">
-        ${attachments.map(img => `
-          <div class="col-md-3 text-center mb-3 existing-image">
-            <img src="/static/uploads/divisions/${(project.division || "").toLowerCase()}/${img}"
-                 class="img-fluid rounded shadow-sm"
-                 style="height:120px; object-fit:cover;">
-          </div>
-        `).join("")}
-      </div>
+  const form = document.getElementById("projectForm");
+  const formData = new FormData(form);
 
-      <h5 class="text-primary mb-3">📊 Stand Alone: Project Progress</h5>
+  let obj = {};
+  formData.forEach((v,k)=>{
+      if(obj[k]){
+          if(!Array.isArray(obj[k])) obj[k] = [obj[k]];
+          obj[k].push(v);
+      } else {
+          obj[k] = v;
+      }
+  });
 
-      <div class="card p-3 mb-3">
-        <h6>Civil Work</h6>
-        ${civilNames.map((name,i)=>`
-          <div class="form-check">
-            <input class="form-check-input civilCheck" type="checkbox"
-                   name="civil_work_${i+1}" value="1"
-                   data-percent="${civilPerc[i]}"
-                   ${(Number(project["civil_work_" + (i+1)]) > 0) ? "checked" : ""}>
-            <label class="form-check-label">${name}</label>
-          </div>
-        `).join("")}
-      </div>
+  obj.project_id = document.getElementById("projectSelect").value;
+  obj.saved_at = new Date().toISOString();
 
-      <div class="card p-3 mb-3">
-        <h6>Electricity</h6>
-        ${elecNames.map((name,i)=>`
-          <div class="form-check">
-            <input class="form-check-input electricCheck" type="checkbox"
-                   name="electricity_${i+1}" value="1"
-                   data-percent="${elecPerc[i]}"
-                   ${(Number(project["electricity_" + (i+1)]) > 0) ? "checked" : ""}>
-            <label class="form-check-label">${name}</label>
-          </div>
-        `).join("")}
-      </div>
+  // 🔹 Save readable info for draft display
+obj.project_name = document.getElementById("projectSelect")
+  .selectedOptions[0]?.text || "";
 
-      <div class="card p-3 mb-3">
-        <h6>FP Installation</h6>
-        <div class="form-check">
-          <input class="form-check-input fpCheck" type="checkbox" name="fp_1" value="1" ${(Number(project.fp_1) > 0) ? "checked" : ""}>
-          <label class="form-check-label">Shift to Site</label>
-        </div>
-        <div class="form-check">
-          <input class="form-check-input fpCheck" type="checkbox" name="fp_2" value="1" ${(Number(project.fp_2) > 0) ? "checked" : ""}>
-          <label class="form-check-label">Installation</label>
-        </div>
-      </div>
+obj.district_name = document.getElementById("districtSelect")
+  .selectedOptions[0]?.text || "";
 
-      <div class="card p-3 mb-3">
-        <h6>Solar Installation</h6>
-        <div class="form-check">
-          <input class="form-check-input solarCheck" type="checkbox" name="solar_1" value="1" ${(Number(project.solar_1) > 0) ? "checked" : ""}>
-          <label class="form-check-label">Shift to Site</label>
-        </div>
-        <div class="form-check">
-          <input class="form-check-input solarCheck" type="checkbox" name="solar_2" value="1" ${(Number(project.solar_2) > 0) ? "checked" : ""}>
-          <label class="form-check-label">Frame Structure Development</label>
-        </div>
-        <div class="form-check">
-          <input class="form-check-input solarCheck" type="checkbox" name="solar_3" value="1" ${(Number(project.solar_3) > 0) ? "checked" : ""}>
-          <label class="form-check-label">Installation</label>
-        </div>
-      </div>
+obj.tehsil_name = document.getElementById("tehsilSelect")
+  .selectedOptions[0]?.text || "";
 
-      <div class="card p-3 mb-3">
-        <h6>Commissioned</h6>
-        <div class="form-check">
-          <input class="form-check-input commCheck" type="checkbox" name="commissioned" value="1" ${(Number(project.commissioned) > 0) ? "checked" : ""}>
-          <label class="form-check-label">Commissioned</label>
-        </div>
-      </div>
-    `;
-  }
 
-  const existingImagesContainer = document.getElementById("existingImages");
-  setPreview(document.getElementById("image1Input"), "image1Preview", existingImagesContainer);
-  setPreview(document.getElementById("image2Input"), "image2Preview", existingImagesContainer);
-  setPreview(document.getElementById("image3Input"), "image3Preview", existingImagesContainer);
+  // ------------------- Images -------------------
+  const img1 = document.getElementById("image1Input");
+const img2 = document.getElementById("image2Input");
+const img3 = document.getElementById("image3Input");
+
+const draftKey = "draft_project_" + obj.project_id;
+const existingDraft = JSON.parse(localStorage.getItem(draftKey)) || { images: {} };
+
+// images ko slot-wise store karein
+obj.images = existingDraft.images || {};
+
+async function saveSlot(inputEl, slotName) {
+  const f = inputEl && inputEl.files && inputEl.files[0];
+  if (!f) return; // agar user ne nahi select ki
+
+  obj.images[slotName] = await fileToBase64(f);
 }
 
-/* ========================= Draft save (Offline) ========================= */
+await saveSlot(img1, "image1");
+await saveSlot(img2, "image2");
+await saveSlot(img3, "image3");
+
+
+  // ------------------- Save Draft -------------------
+  localStorage.setItem("draft_project_" + obj.project_id, JSON.stringify(obj));
+  alert("✅ Draft saved locally. Offline bhi safe hai.");
+
+  // ------------------- CLEAR FORM AFTER SAVE -------------------
+  form.reset(); // Reset all standard form fields
+
+  // Reset project container
+  const projectFormContainer = document.getElementById("projectFormContainer");
+  if(projectFormContainer) projectFormContainer.innerHTML = `<p class="text-muted">Select a project to edit its details...</p>`;
+
+  // Reset latitude/longitude fields
+  const latitudeInput = document.getElementById("latitude");
+  const longitudeInput = document.getElementById("longitude");
+  if(latitudeInput) {
+      latitudeInput.value = "";
+      latitudeInput.readOnly = false;
+      latitudeInput.style.backgroundColor = "";
+      latitudeInput.style.cursor = "";
+  }
+  if(longitudeInput) {
+      longitudeInput.value = "";
+      longitudeInput.readOnly = false;
+      longitudeInput.style.backgroundColor = "";
+      longitudeInput.style.cursor = "";
+  }
+
+  // Reset selected images & preview
+  if(img1) img1.value = "";
+if(img2) img2.value = "";
+if(img3) img3.value = "";
+
+const p1 = document.getElementById("image1Preview");
+const p2 = document.getElementById("image2Preview");
+const p3 = document.getElementById("image3Preview");
+if(p1) p1.innerHTML = "";
+if(p2) p2.innerHTML = "";
+if(p3) p3.innerHTML = "";
+  const previewList = document.getElementById('attachmentsPreview');
+  if(previewList) previewList.innerHTML = "";
+  const existingImagesContainer = document.getElementById('existingImages');
+  if(existingImagesContainer) existingImagesContainer.innerHTML = "";
+
+  // Reset project select dropdown
+  const projectSelect = document.getElementById("projectSelect");
+  if(projectSelect) projectSelect.value = "";
+
+  // Optional: reset other dependent dropdowns
+  const zoneSelect = document.getElementById("zoneSelect");
+  const divisionSelect = document.getElementById("divisionSelect");
+  const districtSelect = document.getElementById("districtSelect");
+  const tehsilSelect = document.getElementById("tehsilSelect");
+  const categorySelect = document.getElementById("categorySelect");
+  if(zoneSelect) zoneSelect.value = "";
+  if(divisionSelect) divisionSelect.value = "";
+  if(districtSelect) districtSelect.value = "";
+  if(tehsilSelect) tehsilSelect.value = "";
+  if(categorySelect) categorySelect.value = "";
+
+});
+  
+// Convert file to Base64
 function fileToBase64(file){
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
@@ -554,386 +962,6 @@ function fileToBase64(file){
     reader.readAsDataURL(file);
   });
 }
-
-/* ========================= Main DOM Logic ========================= */
-document.addEventListener("DOMContentLoaded", async () => {
-
-  const zoneSelect     = document.getElementById("zoneSelect");
-  const divisionSelect = document.getElementById("divisionSelect");
-  const districtSelect = document.getElementById("districtSelect");
-  const tehsilSelect   = document.getElementById("tehsilSelect");
-  const categorySelect = document.getElementById("categorySelect");
-  const projectSelect  = document.getElementById("projectSelect");
-  const projectForm    = document.getElementById("projectForm");
-
-  function resetDownstream(from, preserveProject) {
-    if (from === "zone") {
-      resetSelect(divisionSelect, "-- Select Division --");
-      resetSelect(districtSelect, "-- Select District --");
-      resetSelect(tehsilSelect, "-- Select Tehsil --");
-      resetSelect(categorySelect, "-- Select Category --");
-      if (!preserveProject) resetSelect(projectSelect, "-- Select Project --");
-    }
-    if (from === "division") {
-      resetSelect(districtSelect, "-- Select District --");
-      resetSelect(tehsilSelect, "-- Select Tehsil --");
-      resetSelect(categorySelect, "-- Select Category --");
-      if (!preserveProject) resetSelect(projectSelect, "-- Select Project --");
-    }
-    if (from === "district") {
-      resetSelect(tehsilSelect, "-- Select Tehsil --");
-      resetSelect(categorySelect, "-- Select Category --");
-      if (!preserveProject) resetSelect(projectSelect, "-- Select Project --");
-    }
-    if (from === "tehsil") {
-      resetSelect(categorySelect, "-- Select Category --");
-      if (!preserveProject) resetSelect(projectSelect, "-- Select Project --");
-    }
-    if (from === "category") {
-      if (!preserveProject) resetSelect(projectSelect, "-- Select Project --");
-    }
-    syncHiddenLocationFields();
-  }
-
-  async function loadZonesOffline() {
-    const data = await getAllMasterData();
-
-    resetSelect(zoneSelect, "-- Select Zone --");
-    resetSelect(divisionSelect, "-- Select Division --");
-    resetSelect(districtSelect, "-- Select District --");
-    resetSelect(tehsilSelect, "-- Select Tehsil --");
-    resetSelect(categorySelect, "-- Select Category --");
-    resetSelect(projectSelect, "-- Select Project --");
-
-    const zones = uniq(data.map(d => d.zone));
-    setOptions(zoneSelect, zones);
-    syncHiddenLocationFields();
-  }
-
-  async function populateDivisions(zone, opts={}) {
-    const { preserveProject=false } = opts;
-    const data = await getAllMasterData();
-    resetDownstream("zone", preserveProject);
-
-    const divisions = uniq(data.filter(d => normalize(d.zone) === normalize(zone)).map(d => d.division));
-    setOptions(divisionSelect, divisions);
-    syncHiddenLocationFields();
-  }
-
-  async function populateDistricts(zone, division, opts={}) {
-    const { preserveProject=false } = opts;
-    const data = await getAllMasterData();
-    resetDownstream("division", preserveProject);
-
-    const districts = uniq(data.filter(d =>
-      normalize(d.zone) === normalize(zone) &&
-      normalize(d.division) === normalize(division)
-    ).map(d => d.district));
-
-    setOptions(districtSelect, districts);
-    syncHiddenLocationFields();
-  }
-
-  async function populateTehsils(zone, division, district, opts={}) {
-    const { preserveProject=false } = opts;
-    const data = await getAllMasterData();
-    resetDownstream("district", preserveProject);
-
-    const tehsils = uniq(data.filter(d =>
-      normalize(d.zone) === normalize(zone) &&
-      normalize(d.division) === normalize(division) &&
-      normalize(d.district) === normalize(district)
-    ).map(d => d.tehsil));
-
-    setOptions(tehsilSelect, tehsils);
-    syncHiddenLocationFields();
-  }
-
-  async function populateCategories(zone, division, district, tehsil, opts={}) {
-    const { preserveProject=false } = opts;
-    const data = await getAllMasterData();
-    resetDownstream("tehsil", preserveProject);
-
-    const cats = uniq(data.filter(d =>
-      normalize(d.zone) === normalize(zone) &&
-      normalize(d.division) === normalize(division) &&
-      normalize(d.district) === normalize(district) &&
-      normalize(d.tehsil) === normalize(tehsil)
-    ).map(d => canonicalCategory(d.category)));
-
-    setOptions(categorySelect, cats, {
-      transformValue: canonicalCategory,
-      transformLabel: (x) => titleCase(canonicalCategory(x))
-    });
-
-    syncHiddenLocationFields();
-  }
-
-  async function populateProjects(zone, division, district, tehsil, category) {
-    const data = await getAllMasterData();
-    resetDownstream("category", false);
-
-    const cat = canonicalCategory(category);
-
-    const list = data.filter(d =>
-      normalize(d.zone) === normalize(zone) &&
-      normalize(d.division) === normalize(division) &&
-      normalize(d.district) === normalize(district) &&
-      normalize(d.tehsil) === normalize(tehsil) &&
-      canonicalCategory(d.category) === cat
-    );
-
-    list.forEach(p => {
-      const label = p.project_name || p.name || ("Project " + p.id);
-      projectSelect.add(new Option(label, p.id));
-    });
-
-    syncHiddenLocationFields();
-  }
-
-  // initial load
-  await loadZonesOffline();
-
-  zoneSelect.addEventListener("change", async () => {
-    if (syncingProject) return;
-    syncHiddenLocationFields();
-    if (!zoneSelect.value) return;
-    await populateDivisions(zoneSelect.value, { preserveProject:false });
-  });
-
-  divisionSelect.addEventListener("change", async () => {
-    if (syncingProject) return;
-    syncHiddenLocationFields();
-    if (!divisionSelect.value) return;
-    await populateDistricts(zoneSelect.value, divisionSelect.value, { preserveProject:false });
-  });
-
-  districtSelect.addEventListener("change", async () => {
-    if (syncingProject) return;
-    syncHiddenLocationFields();
-    if (!districtSelect.value) return;
-    await populateTehsils(zoneSelect.value, divisionSelect.value, districtSelect.value, { preserveProject:false });
-  });
-
-  tehsilSelect.addEventListener("change", async () => {
-    if (syncingProject) return;
-    syncHiddenLocationFields();
-    if (!tehsilSelect.value) return;
-    await populateCategories(zoneSelect.value, divisionSelect.value, districtSelect.value, tehsilSelect.value, { preserveProject:false });
-  });
-
-  categorySelect.addEventListener("change", async () => {
-    if (syncingProject) return;
-    syncHiddenLocationFields();
-    if (!categorySelect.value) return;
-    await populateProjects(zoneSelect.value, divisionSelect.value, districtSelect.value, tehsilSelect.value, categorySelect.value);
-  });
-
-  projectSelect.addEventListener("change", async () => {
-    if (syncingProject) return;
-
-    const pid = projectSelect.value;
-    const container = document.getElementById("projectFormContainer");
-
-    if (!pid) {
-      container.innerHTML = `<p class="text-muted">Select a project to edit its details...</p>`;
-      projectForm.action = `/update_project/0`;
-      syncHiddenLocationFields();
-      return;
-    }
-
-    syncingProject = true;
-    try {
-      const all = await getAllMasterData();
-      const project = all.find(x => String(x.id) === String(pid));
-      if (!project) { alert("❌ Project not found offline"); return; }
-
-      projectForm.action = `/update_project/${pid}`;
-
-      setSelectValueSafe(zoneSelect, project.zone);
-      await populateDivisions(zoneSelect.value, { preserveProject:true });
-
-      setSelectValueSafe(divisionSelect, project.division);
-      await populateDistricts(zoneSelect.value, divisionSelect.value, { preserveProject:true });
-
-      setSelectValueSafe(districtSelect, project.district);
-      await populateTehsils(zoneSelect.value, divisionSelect.value, districtSelect.value, { preserveProject:true });
-
-      setSelectValueSafe(tehsilSelect, project.tehsil);
-      await populateCategories(zoneSelect.value, divisionSelect.value, districtSelect.value, tehsilSelect.value, { preserveProject:true });
-
-      setSelectValueSafe(categorySelect, canonicalCategory(project.category));
-
-      projectSelect.value = pid;
-
-      if (project.plant_type !== undefined) {
-        document.getElementById("plantTypeFilter").value = project.plant_type || "";
-      }
-
-      syncHiddenLocationFields();
-      renderProjectForm(project);
-
-    } finally {
-      syncingProject = false;
-    }
-  });
-
-  projectForm.addEventListener("submit", function(e) {
-    syncHiddenLocationFields();
-    if (!projectSelect.value) {
-      e.preventDefault();
-      alert("⚠️ Please select a project before saving changes");
-      return;
-    }
-  });
-
-  /* ✅ Download master data */
-  document.getElementById("downloadMasterBtn").addEventListener("click", async () => {
-    try {
-      const lastId = await getLastIdFromDB();
-      const res = await fetch(`/db/full_master_incremental?last_id=${lastId}`);
-      if (!res.ok) throw new Error("Server not responding");
-
-      const newData = await res.json();
-      if (!Array.isArray(newData) || !newData.length) {
-        alert("✅ Already up to date");
-        return;
-      }
-
-      await saveMasterData(newData);
-      await loadZonesOffline();
-      alert(`✅ ${newData.length} new projects downloaded`);
-    } catch (err) {
-      console.error(err);
-      alert(err.message || "Sync failed");
-    }
-  });
-
-  /* ✅ Clear offline data */
-  document.getElementById("clearLocalDataBtn").addEventListener("click", async ()=> {
-    if(!confirm("⚠️ Are you sure you want to delete all offline data?")) return;
-
-    try{
-      localStorage.clear();
-      await clearObjectStore("master_data");
-      await clearObjectStore("drafts");
-      alert("✅ Offline data cleared!");
-      location.reload();
-    }catch(err){
-      console.error(err);
-      alert("❌ Failed to clear offline data: " + err);
-    }
-  });
-
-  const saveDraftBtn = document.getElementById("saveDraftBtn");
-  if (saveDraftBtn) {
-    saveDraftBtn.addEventListener("click", async () => {
-      try {
-        const pid = projectSelect.value;
-        if (!pid) {
-          alert("⚠️ Please select a project first.");
-          return;
-        }
-
-        // ✅ Load selected project from offline DB and FORCE fill location fields
-        const all = await getAllMasterData();
-        const project = all.find(x => String(x.id) === String(pid)) || {};
-
-        // 1) Ensure selects have correct values (even if option missing)
-        setSelectValueSafe(zoneSelect, project.zone || zoneSelect.value);
-        setSelectValueSafe(divisionSelect, project.division || divisionSelect.value);
-        setSelectValueSafe(districtSelect, project.district || districtSelect.value);
-        setSelectValueSafe(tehsilSelect, project.tehsil || tehsilSelect.value);
-
-        // 2) Sync hidden fields AFTER forcing select values
-        syncHiddenLocationFields();
-
-        // ✅ Capture full form (now hidden fields are guaranteed)
-        const formData = new FormData(projectForm);
-        let obj = {};
-        formData.forEach((v, k) => {
-          if (obj[k]) {
-            if (!Array.isArray(obj[k])) obj[k] = [obj[k]];
-            obj[k].push(v);
-          } else {
-            obj[k] = v;
-          }
-        });
-
-        // ✅ IDs + metadata
-        obj.project_id = pid;
-        obj.saved_at = new Date().toISOString();
-        obj.editor_user_id = document.getElementById("editorUserId")?.value || "";
-
-        // ✅ GUARANTEED location values (priority: hidden -> select -> project record)
-        const zoneFinal     = document.getElementById("zoneHidden")?.value || zoneSelect.value || project.zone || "";
-        const divisionFinal = document.getElementById("divisionHidden")?.value || divisionSelect.value || project.division || "";
-        const districtFinal = document.getElementById("districtHidden")?.value || districtSelect.value || project.district || "";
-        const tehsilFinal   = document.getElementById("tehsilHidden")?.value || tehsilSelect.value || project.tehsil || "";
-
-        obj.zone = zoneFinal;
-        obj.division = divisionFinal;
-        obj.district = districtFinal;
-        obj.tehsil = tehsilFinal;
-
-        // ✅ readable labels (optional)
-        obj.project_name  = projectSelect.selectedOptions[0]?.text || "";
-        obj.zone_name     = zoneFinal;
-        obj.division_name = divisionFinal;
-        obj.district_name = districtFinal;
-        obj.tehsil_name   = tehsilFinal;
-
-        // ✅ images slot-wise
-        const img1 = document.getElementById("image1Input");
-        const img2 = document.getElementById("image2Input");
-        const img3 = document.getElementById("image3Input");
-
-        const draftKey = "draft_project_" + pid;
-        const existingDraft = JSON.parse(localStorage.getItem(draftKey)) || { images: {} };
-        obj.images = existingDraft.images || {};
-
-        async function saveSlot(inputEl, slotName) {
-          const f = inputEl && inputEl.files && inputEl.files[0];
-          if (!f) return;
-          if (f.size > MAX_FILE_SIZE) {
-            alert(`⚠️ File "${f.name}" exceeds 10MB`);
-            return;
-          }
-          obj.images[slotName] = await fileToBase64(f);
-        }
-
-        await saveSlot(img1, "image1");
-        await saveSlot(img2, "image2");
-        await saveSlot(img3, "image3");
-
-        // ✅ Save to localStorage
-        localStorage.setItem(draftKey, JSON.stringify(obj));
-
-        alert("✅ Draft saved locally. Offline bhi safe hai.");
-
-        // ✅ RESET UI
-        projectForm.reset();
-        document.getElementById("projectFormContainer").innerHTML =
-          `<p class="text-muted">Select a project to edit its details...</p>`;
-        projectForm.action = `/update_project/0`;
-
-        // clear hidden values
-        document.getElementById("zoneHidden").value = "";
-        document.getElementById("divisionHidden").value = "";
-        document.getElementById("districtHidden").value = "";
-        document.getElementById("tehsilHidden").value = "";
-
-        await loadZonesOffline();
-        resetSelect(projectSelect, "-- Select Project --");
-
-      } catch (err) {
-        console.error(err);
-        alert("❌ Draft save failed: " + (err.message || err));
-      }
-    });
-  }
-
-});
 </script>
 
 {% endblock %}
