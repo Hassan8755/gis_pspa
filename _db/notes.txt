@@ -12,3 +12,18 @@ python app.py
 timestampt and lat long on image
 filter should zoom the map
 searchable list below map
+
+
+//////////////////////////////// TMUX CONNECT SESSION GIS START ////////////////////////////////
+
+tmux attach -t gistmux
+
+gunicorn -w 1 -b 0.0.0.0:8000 app:app \
+--access-logfile logs/access.log \
+--error-logfile logs/error.log \
+--log-level debug
+
+CTRL + B then D
+
+
+//////////////////////////////// TMUX CONNECT SESSION GIS END ////////////////////////////////

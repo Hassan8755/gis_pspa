@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Today's Inspections{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h3>Today's Inspections</h3>
+    <!-- <p>Logged in as: {{ username }} | Role: {{ role }}</p> -->
+    <hr>
+    <div class="row g-3 mb-4">
+        {% for dm in dm_summary %}
+        <div class="col-6 col-md col-lg-1-7">
+            <div class="card border-0 shadow-lg text-center h-100 project-card" style="background:{{ dm.color }}">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center text-white p-3">
+                    <h4 class="fw-bold mb-1">0 / 10</h4>
+                    <!-- <h4 class="fw-bold mb-1">{{ dm.count }}/{{ dm.total }}</h4> -->
+                    <p class="mb-0 small">{{ dm.dm }}</p>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <style>
+    .col-lg-1-7 {
+        flex: 0 0 14.2857%;
+        max-width: 14.2857%;
+    }
+    </style>
+    {% if inspections %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Division</th>
+                    <th>District</th>
+                    <th>Tehsil</th>
+                    <th>DM</th>
+                    <!-- <th>Day</th> -->
+                    <th>Distance (km)</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for insp in inspections %}
+                <tr>
+                    <td>{{ insp.name }}</td>
+                    <td>{{ insp.type }}</td>
+                    <td>{{ insp.division }}</td>
+                    <td>{{ insp.district }}</td>
+                    <td>{{ insp.tehsil }}</td>
+                    <td>{{ insp.dm }}</td>
+                    <!-- <td>{{ insp.day }}</td> -->
+                    <td>{{ insp.distance_to_center_site_km }}</td>
+                    <td>
+                        <span class="badge bg-danger">Pending</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p>No inspections recorded for today.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -166,7 +166,7 @@ button:focus, .btn:focus {
                 {% for task, checked in tasks.items() %}
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox"
-                               {{ 'checked' if checked in [true, 'true', 1, '1'] else '' }} disabled>
+       {% if checked %}checked{% endif %} disabled>
                         <label class="form-check-label">{{ task }}</label>
                     </div>
                 {% endfor %}

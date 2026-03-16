@@ -4,7 +4,7 @@ from functools import wraps
 from math import ceil
 from PIL import Image, ImageDraw, ImageFont
 from werkzeug.utils import secure_filename
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from werkzeug.security import generate_password_hash, check_password_hash
 from utils import create_notification, requires_permission, load_user_permissions, get_unread_notification_count
 from db_config import get_db_connection
@@ -17,6 +17,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
+from collections import Counter
 
 # ---------------- Flask Setup ----------------
 app = Flask(__name__)
@@ -203,51 +204,71 @@ load_dotenv()
 
 # ---------------- Admin Credentials ----------------
 # Read from environment variables
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
-ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
+# ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
+# ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
 
-# Fallback hardcoded credentials (for development/testing)
-if not ADMIN_USERNAME:
-    ADMIN_USERNAME = "admin"
-if not ADMIN_PASSWORD_HASH:
-    # Default password: 12345 (replace with strong password in production)
-    ADMIN_PASSWORD_HASH = generate_password_hash("gis@pspa")
+# # Fallback hardcoded credentials (for development/testing)
+# if not ADMIN_USERNAME:
+#     ADMIN_USERNAME = "admin"
+# if not ADMIN_PASSWORD_HASH:
+#     # Default password: 12345 (replace with strong password in production)
+#     ADMIN_PASSWORD_HASH = generate_password_hash("gis@pspa")
 
-# ---------------- Admin Session Tracker ----------------
-ACTIVE_ADMIN_SESSION = None  # will store UUID token
+# # ---------------- Admin Session Tracker ----------------
+# ACTIVE_ADMIN_SESSION = None  # will store UUID token
 
 # ---------------- Admin Login Route ----------------
+
+
+
+from functools import wraps
+
+def admin_required(f):
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if session.get("role") != "admin":
+            flash("Admin access required!", "danger")
+            return redirect(url_for("admin_login"))
+        return f(*args, **kwargs)
+    return wrapper
+def get_user_by_username(username):
+    conn = get_db_connection()   # 👈 yeh add karo
+    cur = conn.cursor(dictionary=True)  # dictionary=True important hai
+
+    cur.execute(
+        "SELECT id, username, password, role FROM users WHERE username = %s",
+        (username,)
+    )
+
+    user = cur.fetchone()
+
+    cur.close()
+    conn.close()
+
+    return user
+
 @app.route("/admin_login", methods=["GET", "POST"])
 def admin_login():
-    global ACTIVE_ADMIN_SESSION
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "").strip()
 
-        # Check credentials
-        if username == ADMIN_USERNAME and check_password_hash(ADMIN_PASSWORD_HASH, password):
+        user = get_user_by_username(username)
 
-            # Check if admin already logged in elsewhere
-            # if ACTIVE_ADMIN_SESSION:
-            #     flash("Admin is already logged in on another device/browser!", "danger")
-            #     return redirect(url_for("index"))
+        if user and user["role"] == "admin":
+            if check_password_hash(user["password"], password):
 
-            # Create unique session token
-            token = str(uuid.uuid4())
-            ACTIVE_ADMIN_SESSION = token
-            session["admin_token"] = token
+                session.clear()
 
-            # Set session variables
-            session["user_id"] = 0
-            session["username"] = ADMIN_USERNAME
-            session["user_role"] = "admin"
-            session["role"] = "admin"
-            session["permissions"] = ["all"]
-            session.permanent = True
+                session["user_id"] = user["id"]
+                session["username"] = user["username"]
+                session["role"] = "admin"
+                session["permissions"] = ["all"]
+                session.permanent = True
 
-            flash("Welcome Admin!", "success")
-            return redirect(url_for("admin_dashboard"))
+                flash("Welcome Admin!", "success")
+                return redirect(url_for("admin_dashboard"))
 
         flash("Invalid Admin credentials!", "danger")
 
@@ -293,12 +314,13 @@ def login():
 
     return render_template("login.html")
 
-@app.route("/admin_dashboard")
-def admin_dashboard():
-    global ACTIVE_ADMIN_SESSION
-
+# ------------------------------------------------------------------
+# ------------------- Today Random Inspection ----------------------
+# ------------------------------------------------------------------
+@app.route("/today_inspections")
+def today_inspections():
     # ------------------ Login Check ------------------
-    user_role = session.get("user_role")
+    user_role = session.get("role")
     if not user_role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
@@ -306,11 +328,83 @@ def admin_dashboard():
     if user_role == "user":
         return redirect(url_for("update_project"))
 
-    if user_role == "admin":
-        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
-            session.clear()
-            flash("Admin session expired or active elsewhere!", "danger")
-            return redirect(url_for("admin_login"))
+    # ------------------ DB Connection ------------------
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    try:
+        # ------------------ Fetch ALL Today's Inspections ------------------
+        today_date = date.today()
+        cur.execute("""
+            SELECT *
+            FROM inspection_random
+            WHERE date = %s
+        """, (today_date,))
+        inspections = cur.fetchall() or []
+
+        # ------------------ Prepare DM summary ------------------
+        dm_counts = Counter([insp['dm'] for insp in inspections])
+        total_records = len(inspections)
+        total_per_dm = total_records // len(dm_counts) if dm_counts else 0
+
+        # Convert to list of dicts for template
+        dm_summary = [
+            {"dm": dm, "count": count, "total": total_per_dm}
+            for dm, count in dm_counts.items()
+        ]
+
+    finally:
+        cur.close()
+        conn.close()
+
+    colors = [
+        "linear-gradient(135deg,#4b5fc6,#5a2e91)",
+        "linear-gradient(135deg,#d48845,#b75a36)",
+        "linear-gradient(135deg,#5fa67f,#3b7d68)",
+        "linear-gradient(135deg,#c4717f,#8c2c3f)",
+        "linear-gradient(135deg,#6b3fa0,#50216b)",
+        "linear-gradient(135deg,#8c2c6b,#4a1a3f)",
+        "linear-gradient(135deg,#d1b362,#a17f3f)"
+    ]
+
+    # Example: summarize by DM
+    dm_summary = []
+    for i, dm_name in enumerate(sorted(set([d['dm'] for d in inspections]))):
+        dm_summary.append({
+            "dm": dm_name,
+            "count": 10,   # or whatever you calculate
+            "total": 10,   # if you want total
+            "color": colors[i % len(colors)]  # assign color
+        })
+
+    return render_template(
+        "today_inspections.html",
+        inspections=inspections,
+        dm_summary=dm_summary,
+        username=session.get("username"),
+        role=user_role
+    )
+
+
+@app.route("/admin_dashboard")
+def admin_dashboard():
+    # global ACTIVE_ADMIN_SESSION
+
+    # ------------------ Login Check ------------------
+    # user_role = session.get("user_role")
+    user_role = session.get("role")
+    if not user_role:
+        flash("Please login first!", "warning")
+        return redirect(url_for("index"))
+
+    if user_role == "user":
+        return redirect(url_for("update_project"))
+
+    # if user_role == "admin":
+    #     if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+    #         session.clear()
+    #         flash("Admin session expired or active elsewhere!", "danger")
+    #         return redirect(url_for("admin_login"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -536,10 +630,11 @@ def admin_dashboard():
 
 @app.route("/admin_dashboard2")
 def admin_dashboard2():
-    global ACTIVE_ADMIN_SESSION
+    # global ACTIVE_ADMIN_SESSION
 
     # ------------------ Login Check ------------------
-    user_role = session.get("user_role")
+    # user_role = session.get("user_role")
+    user_role = session.get("role")
     if not user_role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
@@ -547,11 +642,11 @@ def admin_dashboard2():
     if user_role == "user":
         return redirect(url_for("update_project"))
 
-    if user_role == "admin":
-        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
-            session.clear()
-            flash("Admin session expired or active elsewhere!", "danger")
-            return redirect(url_for("admin_login"))
+    # if user_role == "admin":
+    #     if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+    #         session.clear()
+    #         flash("Admin session expired or active elsewhere!", "danger")
+    #         return redirect(url_for("admin_login"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -2326,17 +2421,21 @@ def package_progress_data():
 
 # --------------------- Logout ---------------------
 # --------------------- Logout ---------------------
+# @app.route("/logout")
+# def logout():
+#     global ACTIVE_ADMIN_SESSION
+
+#     # Clear admin global session only if same device
+#     if session.get("admin_token") == ACTIVE_ADMIN_SESSION:
+#         ACTIVE_ADMIN_SESSION = None
+
+#     session.clear()
+#     return redirect(url_for("index"))
 @app.route("/logout")
 def logout():
-    global ACTIVE_ADMIN_SESSION
-
-    # Clear admin global session only if same device
-    if session.get("admin_token") == ACTIVE_ADMIN_SESSION:
-        ACTIVE_ADMIN_SESSION = None
-
     session.clear()
+    flash("Logged out successfully!", "success")
     return redirect(url_for("index"))
-
 
 @app.route("/forgot_password", methods=["GET", "POST"])
 def forgot_password():
@@ -2897,6 +2996,157 @@ def edit_project(id):
         user_role=user_role
     )
 
+
+# @app.route("/edit_project/<int:id>", methods=["GET", "POST"])
+# @login_required
+# def edit_project(id):
+#     conn = get_db_connection()
+#     cursor = conn.cursor(dictionary=True)
+
+#     try:
+#         cursor.execute("SELECT * FROM project_summary_table WHERE id=%s", (id,))
+#         project = cursor.fetchone()
+#         if not project:
+#             flash("⚠️ Project not found.", "warning")
+#             return redirect(url_for("admin_dashboard"))
+
+#         user_role = session.get("user_role", "").lower()
+#         user_id = session.get("user_id")
+#         existing_images = json.loads(project.get("attachments") or "[]")
+
+#         if request.method == "POST":
+#             solar_input = request.form.get("solar_availability")
+
+#             if solar_input == "Yes":
+#                 solar_availability = 1
+#             elif solar_input == "No":
+#                 solar_availability = 0
+#             else:
+#                 solar_availability = 0
+
+#             data_to_update = {}
+
+#             fields_text = ["name","code","title","cluster","sub_project","description",
+#                            "plant_type","category","work_order_date","district","tehsil",
+#                            "division","zone","latitude","longitude","remarks","contractor",
+#                            "contractor_contact","source","land_ownership"]
+#             for k in fields_text:
+#                 data_to_update[k] = request.form.get(k) or None
+#             data_to_update["population_count"] = safe_int(request.form.get("population_count"))
+
+#             # Standalone
+#             if data_to_update.get("category") == "Stand Alone":
+#                 TOTAL_CIVIL = 55
+#                 civil_weights = [10,15,5,20,20,10,10,10]
+#                 for i in range(1,9):
+#                     data_to_update[f"civil_work_{i}"] = round((civil_weights[i-1]/100)*TOTAL_CIVIL if request.form.get(f"civil_work_{i}") else 0.0,2)
+#                 TOTAL_ELECTRIC = 5
+#                 electric_weights = [25,50,25]
+#                 for i in range(1,4):
+#                     data_to_update[f"electricity_{i}"] = round((electric_weights[i-1]/100)*TOTAL_ELECTRIC if request.form.get(f"electricity_{i}") else 0.0,2)
+#                 # ---------- Solar (5%) ----------
+#                 SOLAR_PARTS = {
+#                     "solar_1": 1.0,
+#                     "solar_2": 2.0,
+#                     "solar_3": 2.0
+#                 }
+#                 solar_total = 0.0
+#                 for field, value in SOLAR_PARTS.items():
+#                     if request.form.get(field):
+#                         solar_total += value
+                
+#                 data_to_update["solar"] = round(solar_total, 2)
+                
+                
+#                 # ---------- FP Installation (30%) ----------
+#                 FP_PARTS = {
+#                     "fp_1": 10.0,
+#                     "fp_2": 20.0
+#                 }
+#                 fp_total = 0.0
+#                 for field, value in FP_PARTS.items():
+#                     if request.form.get(field):
+#                         fp_total += value
+                
+#                 data_to_update["fp_installed"] = round(fp_total, 2)
+
+               
+#                 data_to_update["solar_availability"] = solar_availability
+#                 data_to_update["commissioned"] = 5.0 if request.form.get("commissioned") else 0.0
+#                 for k in project.keys():
+#                     if k.startswith("cluster_"):
+#                         data_to_update[k] = 0.0
+
+#             # Cluster
+#             elif data_to_update.get("category") == "Cluster":
+#                 CLUSTER_FIELDS = {
+#                     "cluster_civil_1":1,"cluster_civil_2":1,"cluster_civil_3":5,"cluster_civil_4":3,"cluster_civil_5":3,
+#                     "cluster_civil_6":5,"cluster_civil_7":5,"cluster_civil_8":1,"cluster_civil_9":1,
+#                     "cluster_ohr_1":5,"cluster_ohr_2":10,"cluster_ohr_3":10,"cluster_ohr_4":5,"cluster_ohr_5":5,
+#                     "cluster_pipeline_1":5,"cluster_pipeline_2":10,"cluster_pipeline_3":5,
+#                     "cluster_markaz_1":1,"cluster_markaz_2":1,"cluster_markaz_3":2,"cluster_markaz_4":1,
+#                     "cluster_markaz_5":2,"cluster_markaz_6":1,"cluster_markaz_7":1,"cluster_markaz_8":1,
+#                     "cluster_electricity_1":1.25,"cluster_electricity_2":2.5,"cluster_electricity_3":1.25,
+#                     "cluster_commissioning":5
+#                 }
+#                 for field, percent in CLUSTER_FIELDS.items():
+#                     data_to_update[field] = float(percent) if request.form.get(field) in ["on","1","true"] else 0.0
+#                 for k in project.keys():
+#                     if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","commissioned"]:
+#                         data_to_update[k] = 0.0
+
+#             data_to_update["solar_availability"] = solar_availability
+
+#             # Calculate Status
+#             data_to_update["status"] = calculate_project_status(data_to_update)
+
+#             # Timestamps
+#             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+#             data_to_update["updated_at"] = now
+#             data_to_update["validated_at"] = now
+
+#             # Handle images (same logic as update)
+#             uploaded_files = request.files.getlist("images")
+#             division_name = data_to_update.get("division") or project.get("division")
+#             upload_folder = os.path.join(app.static_folder,"uploads","divisions",division_name)
+#             os.makedirs(upload_folder, exist_ok=True)
+#             new_files = []
+#             has_new_images = any(f.filename for f in uploaded_files)
+#             if has_new_images:
+#                 for img in existing_images:
+#                     try: os.remove(os.path.join(upload_folder,img))
+#                     except: pass
+#                 seq = 1
+#                 for file in uploaded_files:
+#                     if not file.filename or len(new_files)>=MAX_IMAGES:
+#                         continue
+#                     ext = file.filename.rsplit(".",1)[-1]
+#                     name = f"{project.get('dis_code','')}_{project.get('tehsil_code','')}_{str(seq).zfill(3)}.{ext}"
+
+                    
+#                     file.save(os.path.join(upload_folder,name))
+#                     new_files.append(name)
+#                     seq += 1
+#                 data_to_update["attachments"] = json.dumps(new_files)
+#             else:
+#                 data_to_update["attachments"] = json.dumps(existing_images)
+
+#             # Save as pending edit
+#             cursor.execute("""
+#                 INSERT INTO project_edits_pending
+#                 (project_id, editor_user_id, change_data, status)
+#                 VALUES (%s,%s,%s,'pending')
+#             """,(id,user_id,json.dumps(data_to_update)))
+#             conn.commit()
+#             flash("✉️ Edit sent for admin approval.", "info")
+
+#             return redirect(url_for("admin_dashboard"))
+
+#     finally:
+#         cursor.close()
+#         conn.close()
+
+#     return render_template("edit_project.html", project=project, user_role=user_role)
 @app.route("/pending_edits")
 def pending_edits():
     if not session.get("user_role"):
@@ -2906,8 +3156,42 @@ def pending_edits():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
+    # -------------------------------
+    # HELPERS
+    # -------------------------------
+    def to_bool(v):
+        if isinstance(v, bool):
+            return v
+        if v is None:
+            return False
+        if isinstance(v, (int, float)):
+            return v != 0
+        if isinstance(v, str):
+            s = v.strip().lower()
+            return s in ["true", "1", "on", "yes", "y", "checked", "done", "completed", "complete"]
+        return False
+
+    def normalize_progress(raw_progress):
+        # expected {section:{task:value}}
+        if isinstance(raw_progress, str):
+            try:
+                raw_progress = json.loads(raw_progress)
+            except Exception:
+                raw_progress = {}
+        if not isinstance(raw_progress, dict):
+            return {}
+
+        normalized = {}
+        for section, tasks in raw_progress.items():
+            if not isinstance(tasks, dict):
+                continue
+            normalized[section] = {}
+            for task, checked in tasks.items():
+                normalized[section][task] = to_bool(checked)
+        return normalized
+
     try:
-        # 🔹 Fetch pending edits
+        # ✅ ONLY pending table
         cursor.execute("""
             SELECT p.id, p.project_id, u.username AS editor_name,
                    p.change_data, p.created_at
@@ -2919,9 +3203,8 @@ def pending_edits():
         edits = cursor.fetchall()
 
         # -------------------------------
-        # DEFAULT PROGRESS STRUCTURES
+        # DEFAULT PROGRESS STRUCTURES (UI TEMPLATE)
         # -------------------------------
-
         default_standalone = {
             "Civil Work": {
                 "Site handed over to contractor": False,
@@ -2936,6 +3219,7 @@ def pending_edits():
             "Electricity": {
                 "Internal Electrification": False,
                 "Transformer": False,
+                "DN Applied": False,
                 "Provision of Meters": False
             },
             "FP Installation": {
@@ -2989,6 +3273,7 @@ def pending_edits():
             "Electrical – 5%": {
                 "Internal Electrification": False,
                 "Transformer": False,
+                "DN Applied": False,
                 "Meters": False
             },
             "Testing & Commissioning – 5%": {
@@ -2997,23 +3282,18 @@ def pending_edits():
         }
 
         # -------------------------------
-        # PROCESS EACH EDIT
+        # PROCESS EACH EDIT (ONLY change_data)
         # -------------------------------
-
         for e in edits:
-
-            # 🔹 Decode JSON safely
             try:
-                e['change_data'] = json.loads(e['change_data']) if e['change_data'] else {}
+                e["change_data"] = json.loads(e["change_data"]) if e["change_data"] else {}
             except Exception as err:
                 print(f"JSON decode error ({e['id']}):", err)
-                e['change_data'] = {}
+                e["change_data"] = {}
 
-            cd = e['change_data']
+            cd = e["change_data"]
 
             # 🔹 Safe defaults
-            cd['zone'] = cd.get('zone', 'N/A')
-            cd['division'] = cd.get('division', 'N/A')
             cd['district'] = cd.get('district', 'N/A')
             cd['tehsil'] = cd.get('tehsil', 'N/A')
             cd['name'] = cd.get('name', 'N/A')
@@ -3024,72 +3304,26 @@ def pending_edits():
             # --------------------------------
 
             category = str(cd.get("category", "")).lower()
-
             if "cluster" in category:
-                project_type = "Cluster"
+                project_type = "cluster"
                 default_template = default_cluster
+                cd["progress_type"] = "cluster"
             else:
-                project_type = "Standalone"
+                project_type = "standalone"
                 default_template = default_standalone
+                cd["progress_type"] = "standalone"
 
-            cd['progress_type'] = project_type
+            # normalize progress from pending
+            normalized_progress = normalize_progress(cd.get("progress", {}))
 
-            # --------------------------------
-            # NORMALIZE EXISTING PROGRESS
-            # --------------------------------
-
-            # 🔹 Ensure progress is always a dict
-            raw_progress = cd.get("progress", {})
-            if isinstance(raw_progress, str):
-                try:
-                    raw_progress = json.loads(raw_progress)
-                except Exception:
-                    raw_progress = {}
-            elif not isinstance(raw_progress, dict):
-                raw_progress = {}
-            
-            normalized_progress = {}
-            
-            for section, tasks in raw_progress.items():
-                if not isinstance(tasks, dict):
-                    continue
-                normalized_tasks = {}
-                for task, checked in tasks.items():
-                    if isinstance(checked, bool):
-                        normalized_tasks[task] = checked
-                    elif isinstance(checked, str):
-                        normalized_tasks[task] = checked.lower() in ["true", "1", "on"]
-                    elif isinstance(checked, int):
-                        normalized_tasks[task] = checked != 0
-                    else:
-                        normalized_tasks[task] = False
-                normalized_progress[section] = normalized_tasks
-
-
-            # --------------------------------
-            # APPLY CORRECT DEFAULT TEMPLATE
-            # --------------------------------
-
+            # apply template (ke missing keys bhi show hon)
             final_progress = {}
-
             for section, tasks in default_template.items():
-
                 final_progress.setdefault(section, {})
-
                 for task, default_val in tasks.items():
+                    final_progress[section][task] = normalized_progress.get(section, {}).get(task, default_val)
 
-                    final_progress[section][task] = (
-                        normalized_progress
-                        .get(section, {})
-                        .get(task, default_val)
-                    )
-
-            cd['progress'] = final_progress
-
-            # 🔥 Debug (optional)
-            # print("DEBUG:", category, "=>", project_type)
-
-        # -------------------------------
+            cd["progress"] = final_progress
 
         return render_template(
             "pending_edits.html",
@@ -3105,6 +3339,7 @@ def pending_edits():
     finally:
         cursor.close()
         conn.close()
+
 
 # Inject Pending Edits Count
 @app.context_processor
