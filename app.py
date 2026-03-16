@@ -3528,9 +3528,11 @@ def pending_edits():
 
             category = str(cd.get("category", "")).lower()
 
+            # ✅ FIX: sirf progress dict use karo
             progress_source = cd.get("progress")
-            if not isinstance(progress_source, dict) or not progress_source:
-                progress_source = cd
+
+            if not isinstance(progress_source, dict):
+                progress_source = {}   # <-- IMPORTANT FIX
 
             if "cluster" in category:
                 cd["progress_type"] = "cluster"
@@ -4549,11 +4551,11 @@ def form_value(data, field, fallback=None):
 
 @app.route("/update_project/<int:project_id>", methods=["POST"])
 def save_project_update(project_id):
-    # ✅ User role check
-    user_role = (session.get('user_role') or '').lower()
+    # ✅ ADD: User role check
+    user_role = session.get('user_role', '').lower()
     is_admin = user_role == 'admin'
     user_id = session.get('user_id')
-
+    
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
 
@@ -4579,8 +4581,9 @@ def save_project_update(project_id):
         # ---------------- DEFAULT PERCENTAGES ----------------
         civilPerc = [10,15,5,20,20,10,10,10]
         elecPerc = [25,25,25,25]
+        fpPercent = 30
+        solarPercent = 5
         commPercent = 5
-
         CLUSTER_FIELDS = {
             "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5, "cluster_civil_4": 3,
             "cluster_civil_5": 3, "cluster_civil_6": 5, "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
@@ -4600,190 +4603,213 @@ def save_project_update(project_id):
         if action_type == "draft":
             draft_data = {}
 
-            # Basic fields
+            # ---------------- Basic fields ----------------
             for field in basic_fields:
                 if field == "population_count":
                     try:
                         draft_data[field] = int(data.get(field) or project.get(field) or 0)
-                    except Exception:
+                    except:
                         draft_data[field] = project.get(field) or 0
                 else:
                     draft_data[field] = data.get(field) or project.get(field)
 
+            # ---------------- Standalone project ----------------
             if category != "cluster":
-                # Civil Work checkboxes -> store fixed perc or 0
+                # Civil Work
                 for i in range(1, 9):
-                    f = f"civil_work_{i}"
-                    draft_data[f] = float(civilPerc[i-1]) if is_checked(data.get(f)) else 0.0
+                    draft_data[f"civil_work_{i}"] = civilPerc[i-1] if data.get(f"civil_work_{i}") in ["on","1","true"] else 0.0
+                # Electricity
+                for i in range(1, 5):   # 🔥 4 fields now
+                    draft_data[f"electricity_{i}"] = elecPerc[i-1] if data.get(f"electricity_{i}") in ["on","1","true"] else 0.0
 
-                # Electricity 1..4
-                for i in range(1, 5):
-                    f = f"electricity_{i}"
-                    draft_data[f] = float(elecPerc[i-1]) if is_checked(data.get(f)) else 0.0
-
-                # FP
-                fp1 = 10 if is_checked(data.get("fp_1")) else 0
-                fp2 = 20 if is_checked(data.get("fp_2")) else 0
+                # FP / Solar / Commissioned
+                fp1 = 10 if data.get("fp_1") in ["on", "1", "true"] else 0
+                fp2 = 20 if data.get("fp_2") in ["on", "1", "true"] else 0
+                
                 draft_data["fp_1"] = fp1
                 draft_data["fp_2"] = fp2
                 draft_data["fp_installed"] = fp1 + fp2
-
-                # Solar
-                s1 = 1 if is_checked(data.get("solar_1")) else 0
-                s2 = 2 if is_checked(data.get("solar_2")) else 0
-                s3 = 2 if is_checked(data.get("solar_3")) else 0
+                
+                s1 = 1 if data.get("solar_1") in ["on", "1", "true"] else 0
+                s2 = 2 if data.get("solar_2") in ["on", "1", "true"] else 0
+                s3 = 2 if data.get("solar_3") in ["on", "1", "true"] else 0
+                
                 draft_data["solar_1"] = s1
                 draft_data["solar_2"] = s2
                 draft_data["solar_3"] = s3
+                
                 solar_total = s1 + s2 + s3
                 draft_data["solar"] = solar_total
                 draft_data["solar_availability"] = 1 if solar_total > 0 else 0
-
-                draft_data["commissioned"] = float(commPercent) if is_checked(data.get("commissioned")) else 0.0
-
+                draft_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
+                
                 # Clear cluster fields
                 for k in project.keys():
                     if k.startswith("cluster_"):
                         draft_data[k] = 0.0
-            else:
-                # Cluster
-                for k, percent in CLUSTER_FIELDS.items():
-                    draft_data[k] = float(percent) if is_checked(data.get(k)) else 0.0
 
+            # ---------------- Cluster project ----------------
+            else:
+                for k, percent in CLUSTER_FIELDS.items():
+                    draft_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
                 # Clear standalone fields
                 for k in project.keys():
-                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned","fp_1","fp_2","solar_1","solar_2","solar_3"]:
+                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
                         draft_data[k] = 0.0
 
-            # Attachments + status
+            # ---------------- Attachments & Status ----------------
             draft_data["attachments"] = project.get("attachments") or "[]"
             draft_data["status"] = "Draft"
             draft_data["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-            # Save draft directly
+            # ---------------- SQL UPDATE (Draft saves directly for all) ----------------
             set_clause = ", ".join([f"{k}=%s" for k in draft_data])
             values = list(draft_data.values()) + [project_id]
             cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
             conn.commit()
 
             flash("📝 Project saved as draft!", "info")
-            return redirect(url_for("update_project"))
-
+            return redirect(url_for("update_project", project_id=project_id))
 
         # -------------------- NORMAL UPDATE (CHECK USER ROLE) --------------------
+        
+        # ✅ ADD: If user is ADMIN, update directly
         if is_admin:
             update_data = {}
 
-            # Basic fields
+            # ---------------- Basic fields ----------------
             for field in basic_fields:
                 if field == "population_count":
                     try:
                         update_data[field] = int(data.get(field) or project.get(field) or 0)
-                    except Exception:
+                    except:
                         update_data[field] = project.get(field) or 0
                 else:
                     update_data[field] = data.get(field) or project.get(field)
 
+            # ---------------- Standalone project ----------------
             if category != "cluster":
                 TOTAL_CIVIL = 55
+                civil_weights = civilPerc
+                
                 for i in range(1, 9):
                     field = f"civil_work_{i}"
-                    update_data[field] = round((civilPerc[i-1] / 100) * TOTAL_CIVIL, 2) if is_checked(data.get(field)) else 0.0
-
+                    if data.get(field) in ["on","1","true"]:
+                        update_data[field] = round((civil_weights[i-1] / 100) * TOTAL_CIVIL, 2)
+                    else:
+                        update_data[field] = 0.0
+                
                 TOTAL_ELECT = 5
-                for i in range(1, 5):
+                elec_weights = elecPerc
+                
+                for i in range(1,5):   # 🔥 4 electricity fields
                     field = f"electricity_{i}"
-                    update_data[field] = round((elecPerc[i-1] / 100) * TOTAL_ELECT, 2) if is_checked(data.get(field)) else 0.0
+                    if data.get(field) in ["on","1","true"]:
+                        update_data[field] = round((elec_weights[i-1] / 100) * TOTAL_ELECT, 2)
+                    else:
+                        update_data[field] = 0.0
 
-                fp1 = 10 if is_checked(data.get("fp_1")) else 0
-                fp2 = 20 if is_checked(data.get("fp_2")) else 0
+
+                # FP Installed
+                fp1 = 10 if data.get("fp_1") in ["on", "1", "true"] else 0
+                fp2 = 20 if data.get("fp_2") in ["on", "1", "true"] else 0
+                
                 update_data["fp_1"] = fp1
                 update_data["fp_2"] = fp2
                 update_data["fp_installed"] = fp1 + fp2
 
-                s1 = 1 if is_checked(data.get("solar_1")) else 0
-                s2 = 2 if is_checked(data.get("solar_2")) else 0
-                s3 = 2 if is_checked(data.get("solar_3")) else 0
+                # Solar Installation
+                s1 = 1 if data.get("solar_1") in ["on", "1", "true"] else 0
+                s2 = 2 if data.get("solar_2") in ["on", "1", "true"] else 0
+                s3 = 2 if data.get("solar_3") in ["on", "1", "true"] else 0
+                
                 update_data["solar_1"] = s1
                 update_data["solar_2"] = s2
                 update_data["solar_3"] = s3
+                
                 solar_total = s1 + s2 + s3
                 update_data["solar"] = solar_total
                 update_data["solar_availability"] = 1 if solar_total > 0 else 0
 
-                update_data["commissioned"] = float(commPercent) if is_checked(data.get("commissioned")) else 0.0
-
+                update_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
+                
+                # Clear cluster fields
                 for k in project.keys():
                     if k.startswith("cluster_"):
                         update_data[k] = 0.0
+
+            # ---------------- Cluster project ----------------
             else:
                 for k, percent in CLUSTER_FIELDS.items():
-                    update_data[k] = float(percent) if is_checked(data.get(k)) else 0.0
-
+                    update_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
+                # Clear standalone fields
                 for k in project.keys():
-                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned","fp_1","fp_2","solar_1","solar_2","solar_3"]:
+                    if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
                         update_data[k] = 0.0
 
-            # status + timestamps
+            # ---------------- Calculate Status ----------------
             update_data["status"] = calculate_project_status(update_data)
+
+            # ---------------- Timestamps ----------------
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             update_data["updated_at"] = now
             update_data["validated_at"] = now
 
-            # ---------- IMAGE UPLOAD (Admin) ----------
+            # ---------------- IMAGE UPLOAD (For Admin) ----------------
             MAX_FILES = 3
             MAX_FILE_SIZE = 10 * 1024 * 1024
             ALLOWED_EXT = {"jpg", "jpeg", "png"}
-
+            
             division = update_data.get("division") or project.get("division")
-            division_folder = safe_folder_name(division)
-
+            # division_folder = safe_folder_name(division)  # ✅ DG Khan space ke sath rahega
+            division_folder = (division or "").strip().lower()
             upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division_folder)
             os.makedirs(upload_folder, exist_ok=True)
-
-            existing_images = safe_json_list(project.get("attachments"))
+            
+            existing_images = json.loads(project.get("attachments") or "[]")
             new_images = []
-
+            
             has_new = any(f and f.filename for f in files)
-
+            
             if has_new:
-                # delete old
+                # Delete old images
                 for img in existing_images:
                     try:
                         os.remove(os.path.join(upload_folder, img))
                     except Exception:
                         pass
-
+                
                 seq = 1
                 for file in files:
                     if not file or not file.filename:
                         continue
+                    
                     if len(new_images) >= MAX_FILES:
                         break
-
+                    
                     file.seek(0, os.SEEK_END)
                     size = file.tell()
                     file.seek(0)
-
+                    
                     if size > MAX_FILE_SIZE:
-                        flash(f"⚠️ {file.filename} exceeds 10MB", "warning")
+                        flash(f"⚠️ {file.filename} exceeds 1MB", "warning")
                         continue
-
+                    
                     ext = file.filename.rsplit(".", 1)[-1].lower()
                     if ext not in ALLOWED_EXT:
                         flash(f"⚠️ {file.filename} format not allowed", "warning")
                         continue
-
+                    
                     filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
                     file.save(os.path.join(upload_folder, filename))
                     new_images.append(filename)
                     seq += 1
-
+                
                 update_data["attachments"] = json.dumps(new_images)
             else:
                 update_data["attachments"] = json.dumps(existing_images)
 
-            # SQL update
+            # ---------------- SQL UPDATE (Direct update for Admin) ----------------
             set_clause = ", ".join([f"{k}=%s" for k in update_data])
             values = list(update_data.values()) + [project_id]
             cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
@@ -4791,31 +4817,46 @@ def save_project_update(project_id):
 
             flash("✅ Project updated successfully by Admin!", "success")
 
+        # ✅ ADD: If user is NOT ADMIN, save to pending edits
         else:
-            # -------- Non-admin -> pending edits ----------
-            pending_folder = os.path.join(app.static_folder, "uploads", "pending", str(project_id), str(user_id))
-            os.makedirs(pending_folder, exist_ok=True)
+            
+            # Prepare change data for pending approval
+            # ----------------- Create pending folder -----------------
+            # pending_folder = os.path.join(app.static_folder, "uploads", "pending", str(project_id), str(user_id))
+            # os.makedirs(pending_folder, exist_ok=True)
+            # division = change_data.get("division") or project.get("division")
+            # division_folder = (division or "").strip().lower()
 
+            # upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division_folder)
+            # os.makedirs(upload_folder, exist_ok=True)
+            
+            # ----------------- Collect change data -----------------
             change_data = {}
-
-            # basic fields
+            
+            # Include basic fields for pending edit
             for field in basic_fields:
-                value = form_value(data, field, project.get(field))
-
-                if field == "population_count":
+                value = data.get(field) or project.get(field)
+                if field == "population_count":            
                     try:
-                        change_data[field] = int(value or 0)
-                    except Exception:
-                        change_data[field] = int(project.get(field) or 0)
+                        change_data[field] = int(value)
+                        
+                    except:
+                        change_data[field] = project.get(field) or 0
                 else:
                     change_data[field] = value
+            # ✅ NOW create upload folder
+            division = change_data.get("division") or project.get("division")
+            division_folder = (division or "").strip().lower()
 
-            # images
+            upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division_folder)
+            os.makedirs(upload_folder, exist_ok=True)
+            
+            # ----------------- Handle images -----------------
             files = request.files.getlist("images")
             MAX_FILES = 3
             MAX_FILE_SIZE = 10 * 1024 * 1024
             ALLOWED_EXT = {"jpg", "jpeg", "png"}
-
+            
             new_images = []
             seq = 1
             for file in files:
@@ -4823,68 +4864,77 @@ def save_project_update(project_id):
                     continue
                 if len(new_images) >= MAX_FILES:
                     break
-
+            
                 file.seek(0, os.SEEK_END)
                 size = file.tell()
                 file.seek(0)
-
+            
                 if size > MAX_FILE_SIZE:
                     flash(f"⚠️ {file.filename} too large", "warning")
                     continue
-
+            
                 ext = file.filename.rsplit(".", 1)[-1].lower()
                 if ext not in ALLOWED_EXT:
                     flash(f"⚠️ {file.filename} format not allowed", "warning")
                     continue
-
-                filename = f"pending_{project_id}_{seq}.{ext}"
-                file.save(os.path.join(pending_folder, filename))
+            
+                # filename = f"pending_{project_id}_{seq}.{ext}"
+                filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
+                # file.save(os.path.join(pending_folder, filename))
+                file.save(os.path.join(upload_folder, filename))
                 new_images.append(filename)
                 seq += 1
-
+            
             if new_images:
                 change_data["attachments"] = json.dumps(new_images)
             else:
+                # Keep previous attachments if no new files
                 change_data["attachments"] = project.get("attachments") or "[]"
-
-            # percentages
+            
+            # ----------------- Calculate percentages -----------------
             if category != "cluster":
+                # Civil Work
                 TOTAL_CIVIL = 55
                 for i in range(1, 9):
                     field = f"civil_work_{i}"
-                    change_data[field] = round((civilPerc[i-1] / 100) * TOTAL_CIVIL, 2) if is_checked(data.get(field)) else 0.0
-
+                    checkbox = data.get(field)
+                    change_data[field] = round((civilPerc[i-1]/100)*TOTAL_CIVIL,2) if checkbox in ["on","1","true"] else 0.0
+                # Electricity
                 TOTAL_ELECT = 5
-                for i in range(1, 5):
+                for i in range(1,5):
                     field = f"electricity_{i}"
-                    change_data[field] = round((elecPerc[i-1] / 100) * TOTAL_ELECT, 2) if is_checked(data.get(field)) else 0.0
-
-                change_data["fp_1"] = 10 if is_checked(data.get("fp_1")) else 0
-                change_data["fp_2"] = 20 if is_checked(data.get("fp_2")) else 0
+                    checkbox = data.get(field)
+                    change_data[field] = round((elecPerc[i-1]/100)*TOTAL_ELECT,2) if checkbox in ["on","1","true"] else 0.0
+                # FP
+                change_data["fp_1"] = 10 if data.get("fp_1") in ["on","1","true"] else 0
+                change_data["fp_2"] = 20 if data.get("fp_2") in ["on","1","true"] else 0
                 change_data["fp_installed"] = change_data["fp_1"] + change_data["fp_2"]
-
-                s1 = 1 if is_checked(data.get("solar_1")) else 0
-                s2 = 2 if is_checked(data.get("solar_2")) else 0
-                s3 = 2 if is_checked(data.get("solar_3")) else 0
+                # Solar
+                s1 = 1 if data.get("solar_1") in ["on","1","true"] else 0
+                s2 = 2 if data.get("solar_2") in ["on","1","true"] else 0
+                s3 = 2 if data.get("solar_3") in ["on","1","true"] else 0
                 change_data["solar_1"] = s1
                 change_data["solar_2"] = s2
                 change_data["solar_3"] = s3
-                change_data["solar"] = s1 + s2 + s3
-                change_data["solar_availability"] = 1 if (s1 + s2 + s3) > 0 else 0
-
-                change_data["commissioned"] = float(commPercent) if is_checked(data.get("commissioned")) else 0.0
+                change_data["solar"] = s1+s2+s3
+                change_data["solar_availability"] = 1 if (s1+s2+s3)>0 else 0
+                # Commissioned
+                change_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
             else:
+                # Cluster project
                 for k, percent in CLUSTER_FIELDS.items():
-                    change_data[k] = float(percent) if is_checked(data.get(k)) else 0.0
-
+                    change_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
+            
+            # ----------------- Save pending edits -----------------
             change_data_json = json.dumps(change_data)
-
+            
+            # Check if user already has pending edit
             cur.execute("""
-                SELECT id FROM project_edits_pending
+                SELECT id FROM project_edits_pending 
                 WHERE project_id=%s AND editor_user_id=%s AND status='pending'
             """, (project_id, user_id))
             existing_pending = cur.fetchone()
-
+            
             if existing_pending:
                 cur.execute("""
                     UPDATE project_edits_pending
@@ -4898,8 +4948,9 @@ def save_project_update(project_id):
                     VALUES (%s,%s,%s,%s,NOW())
                 """, (project_id, user_id, change_data_json, 'pending'))
                 flash("📝 Your changes have been submitted for admin approval!", "info")
-
+            
             conn.commit()
+
 
     except Exception as e:
         conn.rollback()
@@ -4909,7 +4960,7 @@ def save_project_update(project_id):
         cur.close()
         conn.close()
 
-    return redirect(url_for("update_project"))
+    return redirect(url_for("update_project", project_id=project_id))
 
 @app.route("/db/full_master_incremental")
 def full_master_incremental():
@@ -5234,7 +5285,8 @@ def project_detail(id):
 
         # Prepend folder path if division is provided
         if division:
-            division = division.lower().replace(" ", "_")
+            # division = division.lower().replace(" ", "_")
+            division = (division or "").strip().lower()
             files = [f"uploads/divisions/{division}/{f}" for f in files]
 
         return files

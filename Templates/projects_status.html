@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container my-4">
+    <h3>{{ status }} Projects</h3>
+
+    {% if projects %}
+    <table class="table table-bordered table-striped">
+        <thead class="table-primary">
+            <tr>
+                <th>Tehsil</th>
+                <th>Site Name</th>
+                <th>Status</th>
+                <th>Project ID</th>
+                <th>Editor User ID</th>
+                <th>Approver ID</th>
+                <th>Approved At</th>
+                <th>Rejected At</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in projects %}
+            <tr>
+                <td>{{ p.tehsil }}</td>
+                <td>{{ p.site_name }}</td>
+                <td>{{ p.status|capitalize }}</td>
+                <td>{{ p.project_id }}</td>
+                <td>{{ p.editor_user_id }}</td>
+                <td>{{ p.approver_id }}</td>
+                <td>{{ p.approved_at or '-' }}</td>
+                <td>{{ p.rejected_at or '-' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No projects found in this category.</p>
+    {% endif %}
+</div>
+{% endblock %}
