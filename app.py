@@ -1,25 +1,29 @@
 # app.py (top)
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_file, send_from_directory, Response
-from functools import wraps
-from math import ceil
-from PIL import Image, ImageDraw, ImageFont
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_file
+import os
+import json
 from werkzeug.utils import secure_filename
-from werkzeug.exceptions import RequestEntityTooLarge
+from datetime import datetime, timedelta
+# Remove Twilio import if you are not using it in this file
+# from twilio.rest import Client
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime, timedelta, date
-from utils import create_notification, requires_permission, load_user_permissions, get_unread_notification_count
-from db_config import get_db_connection
-import os, json, requests, csv
-from io import BytesIO, StringIO
+
+# Only import heavy libs if you actually use them in app.py
 import pandas as pd
 import numpy as np
-from flask_login import login_required
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet
-from collections import Counter
-import re
+import io
+from math import ceil
+
+
+from PIL import Image
+
+# utils should provide these helpers — don't re-define them in app.py
+from utils import create_notification, requires_permission, load_user_permissions, get_unread_notification_count
+
+# db_config must expose get_db_connection()
+from db_config import get_db_connection
+  # ✅ Only import, no DB config inside app.py
+
 
 # ---------------- Flask Setup ----------------
 app = Flask(__name__)
@@ -438,81 +442,6 @@ def login():
 
     return render_template("login.html")
 
-
-# ------------------------------------------------------------------
-# ------------------ Today Random Inspection -----------------------
-# ------------------------------------------------------------------
-@app.route("/today_inspections")
-def today_inspections():
-    # ------------------ Login Check ------------------
-    user_role = session.get("role")
-    if not user_role:
-        flash("Please login first!", "warning")
-        return redirect(url_for("index"))
-
-    if user_role == "user":
-        return redirect(url_for("update_project"))
-
-    # ------------------ DB Connection ------------------
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-
-    try:
-        # ------------------ Fetch ALL Today's Inspections ------------------
-        today_date = date.today()
-        cur.execute("""
-            SELECT *
-            FROM inspection_random
-            WHERE date = %s
-        """, (today_date,))
-        inspections = cur.fetchall() or []
-
-        # ------------------ Prepare DM summary ------------------
-        dm_counts = Counter([insp['dm'] for insp in inspections])
-        total_records = len(inspections)
-        total_per_dm = total_records // len(dm_counts) if dm_counts else 0
-
-        # Convert to list of dicts for template
-        dm_summary = [
-            {"dm": dm, "count": count, "total": total_per_dm}
-            for dm, count in dm_counts.items()
-        ]
-
-    finally:
-        cur.close()
-        conn.close()
-
-    colors = [
-        "linear-gradient(135deg,#4b5fc6,#5a2e91)",
-        "linear-gradient(135deg,#d48845,#b75a36)",
-        "linear-gradient(135deg,#5fa67f,#3b7d68)",
-        "linear-gradient(135deg,#c4717f,#8c2c3f)",
-        "linear-gradient(135deg,#6b3fa0,#50216b)",
-        "linear-gradient(135deg,#8c2c6b,#4a1a3f)",
-        "linear-gradient(135deg,#d1b362,#a17f3f)"
-    ]
-
-    # Example: summarize by DM
-    dm_summary = []
-    for i, dm_name in enumerate(sorted(set([d['dm'] for d in inspections]))):
-        dm_summary.append({
-            "dm": dm_name,
-            "count": 10,   # or whatever you calculate
-            "total": 10,   # if you want total
-            "color": colors[i % len(colors)]  # assign color
-        })
-
-    return render_template(
-        "today_inspections.html",
-        inspections=inspections,
-        dm_summary=dm_summary,
-        username=session.get("username"),
-        role=user_role
-    )
-
-# ------------------------------------------------------------------
-# ---------------------- Admin Dashboard ---------------------------
-# ------------------------------------------------------------------
 @app.route("/admin_dashboard")
 def admin_dashboard():
     # global ACTIVE_ADMIN_SESSION
@@ -757,10 +686,11 @@ def admin_dashboard():
 
 @app.route("/admin_dashboard2")
 def admin_dashboard2():
-    global ACTIVE_ADMIN_SESSION
+    # global ACTIVE_ADMIN_SESSION
 
     # ------------------ Login Check ------------------
-    user_role = session.get("user_role")
+    # user_role = session.get("user_role")
+    user_role = session.get("role")
     if not user_role:
         flash("Please login first!", "warning")
         return redirect(url_for("index"))
@@ -768,11 +698,11 @@ def admin_dashboard2():
     if user_role == "user":
         return redirect(url_for("update_project"))
 
-    if user_role == "admin":
-        if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
-            session.clear()
-            flash("Admin session expired or active elsewhere!", "danger")
-            return redirect(url_for("admin_login"))
+    # if user_role == "admin":
+    #     if session.get("admin_token") != ACTIVE_ADMIN_SESSION:
+    #         session.clear()
+    #         flash("Admin session expired or active elsewhere!", "danger")
+    #         return redirect(url_for("admin_login"))
 
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
@@ -808,7 +738,7 @@ def admin_dashboard2():
         partially_functional_projects = cur.fetchone()["total"]
         
         cur.execute("""SELECT COUNT(*) AS total FROM site WHERE plant_status = 3""")
-        unfunded_projects = cur.fetchone()["total"]
+        strandard_asset_projects = cur.fetchone()["total"]
 
         cur.execute("""SELECT COUNT(DISTINCT i.site_id) AS total FROM inspection i INNER JOIN site s ON s.id = i.site_id WHERE s.status = 1""")
         inspected_projects = cur.fetchone()["total"]
@@ -876,6 +806,7 @@ def admin_dashboard2():
             else:
                 p["plant_status_str"] = "Unknown"
         
+
 
         # ------------------ Pending Edits ------------------
         cur.execute("SELECT COUNT(*) AS cnt FROM project_edits_pending WHERE status='pending'")
@@ -1044,7 +975,7 @@ def admin_dashboard2():
     functional_projects=functional_projects,
     dysfunctional_projects=dysfunctional_projects,
     partially_functional_projects=partially_functional_projects,
-    unfunded_projects=unfunded_projects,
+    strandard_asset_projects=strandard_asset_projects,
     inspected_projects=inspected_projects,
     mf=mf,
     ro=ro,
@@ -1128,9 +1059,9 @@ def api_site_counts():
         cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=2 {where_clause}", params)
         partially_functional = cur.fetchone()["total"]
 
-        # Unfunded
+        # Strandard Asset
         cur.execute(f"SELECT COUNT(*) AS total FROM site WHERE plant_status=3 {where_clause}", params)
-        unfunded = cur.fetchone()["total"]
+        strandard_asset = cur.fetchone()["total"]
 
         # Inspected
         cur.execute(f"SELECT COUNT(DISTINCT i.site_id) AS total FROM inspection i INNER JOIN site s ON s.id = i.site_id WHERE s.status = 1 {where_clause}", params)
@@ -1169,7 +1100,7 @@ def api_site_counts():
             "dysfunctional_pspa": dysfunctional_pspa,
             "dysfunctional_revamped": dysfunctional_revamped,
             "partially_functional": partially_functional,
-            "unfunded": unfunded,
+            "strandard_asset": strandard_asset,
             "inspected": inspected,
             "mf": mf,
             "ro": ro,
@@ -1182,196 +1113,26 @@ def api_site_counts():
         cur.close()
         conn.close()
 
-# Zone Category Matrix for Popup on Cards
-@app.route("/api/zone_category_matrix")
-def api_zone_category_matrix():
-    """
-    Returns zone-wise counts for PSPA vs Legacy Plant vs Revamped for a given plant_status.
-    plant_status: 1 functional, 0 dysfunctional, 2 partially functional, 3 unfunded asset
-    """
-    plant_status = request.args.get("plant_status", type=int)
-
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-
-    try:
-        params = []
-        status_filter = ""
-        if plant_status is not None:
-            status_filter = "AND s.plant_status = %s"
-            params.append(plant_status)
-
-        cur.execute(f"""
-            SELECT
-                z.id AS zone_id,
-                z.name AS zone_name,
-
-                SUM(CASE WHEN s.category = 'PSPA' THEN 1 ELSE 0 END) AS pspa,
-                SUM(CASE WHEN s.category = 'Legacy Plant' THEN 1 ELSE 0 END) AS legacy_plant,
-                SUM(CASE WHEN s.category = 'Revamped' THEN 1 ELSE 0 END) AS revamped
-
-            FROM zone z
-            LEFT JOIN site s
-                ON s.zone_id = z.id
-                {status_filter}
-            GROUP BY z.id, z.name
-            ORDER BY z.name
-        """, params)
-
-        rows = cur.fetchall() or []
-        zones = [r["zone_name"] for r in rows]
-
-        pspa_by_zone = [int(r["pspa"] or 0) for r in rows]
-        legacy_by_zone = [int(r["legacy_plant"] or 0) for r in rows]
-        revamped_by_zone = [int(r["revamped"] or 0) for r in rows]
-
-        return jsonify({
-            "zones": zones,
-            "rows": [
-                {"label": "PSPA", "values": pspa_by_zone, "total": sum(pspa_by_zone)},
-                {"label": "Legacy Plant", "values": legacy_by_zone, "total": sum(legacy_by_zone)},
-                {"label": "Revamped", "values": revamped_by_zone, "total": sum(revamped_by_zone)},
-            ]
-        })
-
-    finally:
-        cur.close()
-        conn.close()
-
-@app.route("/api/zone_matrix")
-def api_zone_matrix():
-    """
-    Generic zone-wise distribution matrix.
-
-    Filters supported:
-      - plant_status: 0/1/2/3
-      - plant_type: MF/RO/UF
-      - inspected: 1 (only inspected sites)
-      - zone_id/division_id/district_id/tehsil_id (optional cascading filters)
-
-    Row modes:
-      - mode=all            -> PSPA, Legacy Plant, Revamped
-      - mode=pspa_legacy    -> PSPA, Legacy Plant
-      - mode=revamped_only  -> Revamped
-    """
-    plant_status = request.args.get("plant_status", type=int)
-    plant_type = request.args.get("plant_type")  # "MF" / "RO" / "UF"
-    inspected = request.args.get("inspected", type=int)  # 1 or None
-    mode = (request.args.get("mode") or "all").strip().lower()
-
-    zone_id = request.args.get("zone_id")
-    division_id = request.args.get("division_id")
-    district_id = request.args.get("district_id")
-    tehsil_id = request.args.get("tehsil_id")
-
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-
-    try:
-        params = []
-
-        # Build JOIN filters in ON clause so zones with 0 still appear
-        join_filters = ["s.zone_id = z.id"]
-
-        if zone_id:
-            join_filters.append("s.zone_id = %s")
-            params.append(zone_id)
-        if division_id:
-            join_filters.append("s.division_id = %s")
-            params.append(division_id)
-        if district_id:
-            join_filters.append("s.district_id = %s")
-            params.append(district_id)
-        if tehsil_id:
-            join_filters.append("s.tehsil_id = %s")
-            params.append(tehsil_id)
-
-        if plant_status is not None:
-            join_filters.append("s.plant_status = %s")
-            params.append(plant_status)
-
-        if plant_type:
-            join_filters.append("s.plant_type = %s")
-            params.append(plant_type)
-
-        join_on = " AND ".join(join_filters)
-
-        # Optional inspected join (distinct sites)
-        inspected_join = ""
-        inspected_guard = "1=1"
-        if inspected == 1:
-            inspected_join = """
-                LEFT JOIN (
-                    SELECT DISTINCT site_id
-                    FROM inspection
-                ) insp ON insp.site_id = s.id
-            """
-            # Your existing inspected count uses s.status = 1
-            inspected_guard = "insp.site_id IS NOT NULL AND IFNULL(s.status, 1) = 1"
-
-        # Decide which rows/columns to compute
-        select_parts = []
-        rows_out = []
-
-        def add_row(label, condition_sql):
-            # condition_sql is a SQL boolean expression that defines membership
-            select_parts.append(f"SUM(CASE WHEN ({condition_sql}) THEN 1 ELSE 0 END) AS `{label}`")
-            rows_out.append(label)
-
-        if mode == "revamped_only":
-            add_row("Revamped", f"{inspected_guard} AND s.category = 'Revamped'")
-        elif mode == "pspa_legacy":
-            add_row("PSPA", f"{inspected_guard} AND s.category = 'PSPA'")
-            add_row("Legacy Plant", f"{inspected_guard} AND s.category = 'Legacy Plant'")
-        else:
-            # mode == "all" (default)
-            add_row("PSPA", f"{inspected_guard} AND s.category = 'PSPA'")
-            add_row("Legacy Plant", f"{inspected_guard} AND s.category = 'Legacy Plant'")
-            add_row("Revamped", f"{inspected_guard} AND s.category = 'Revamped'")
-
-        cur.execute(f"""
-            SELECT
-                z.id AS zone_id,
-                z.name AS zone_name,
-                {", ".join(select_parts)}
-            FROM zone z
-            LEFT JOIN site s
-                ON {join_on}
-            {inspected_join}
-            GROUP BY z.id, z.name
-            ORDER BY z.name
-        """, params)
-
-        rows = cur.fetchall() or []
-        zones = [r["zone_name"] for r in rows]
-
-        # Build payload rows in the same format your JS already expects
-        out_rows = []
-        for label in rows_out:
-            values = [int(r.get(label) or 0) for r in rows]
-            out_rows.append({"label": label, "values": values, "total": sum(values)})
-
-        return jsonify({"zones": zones, "rows": out_rows})
-
-    finally:
-        cur.close()
-        conn.close()
-
 # KOBO TOKEN (move to env/config later)
 KOBO_TOKEN = "655d3f4a81f57a77da5f6aaf18e43480c33f4e67"
 
-def load_font(size: int, bold: bool = False):
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    fonts_dir = os.path.join(base_dir, "static", "fonts")
-
-    font_file = "arialbd.ttf" if bold else "arial.ttf"
-    font_path = os.path.join(fonts_dir, font_file)
-
-    if os.path.exists(font_path):
-        return ImageFont.truetype(font_path, size)
-
-    # fallback (should not happen if fonts exist)
-    return ImageFont.load_default()
+def load_windows_font(size: int):
+    """
+    Force a scalable TTF font from Windows Fonts folder.
+    """
+    win_fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    candidates = [
+        os.path.join(win_fonts, "arialbd.ttf"),   # Arial Bold
+        os.path.join(win_fonts, "arial.ttf"),     # Arial
+        os.path.join(win_fonts, "seguisb.ttf"),   # Segoe UI Semibold
+        os.path.join(win_fonts, "segoeuib.ttf"),  # Segoe UI Bold (some systems)
+        os.path.join(win_fonts, "segoeui.ttf"),   # Segoe UI
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    # If none found, DO NOT silently fallback (otherwise text won't scale)
+    raise RuntimeError(f"No Windows TTF font found in: {win_fonts}")
 
 def date_only(s: str) -> str:
     if not s:
@@ -1386,29 +1147,6 @@ def date_only(s: str) -> str:
         return s.split(" ", 1)[0]
     return s
 
-# KOBO IMAGE TOKENIZED WITHOUT WATERMARK
-@app.route("/kobo_image_raw")
-def kobo_image_raw():
-    url = request.args.get("url")
-    if not url:
-        return "Missing URL", 400
-
-    headers = {"Authorization": f"Token {KOBO_TOKEN}"}
-
-    try:
-        r = requests.get(url, headers=headers, timeout=(5, 60))
-        if r.status_code != 200:
-            return f"Error: {r.status_code}", r.status_code
-
-        ct = r.headers.get("Content-Type", "image/jpeg")
-        resp = Response(r.content, content_type=ct)
-        resp.headers["Cache-Control"] = "no-store"
-        return resp
-
-    except Exception as e:
-        return str(e), 500
-
-# KOBO IMAGE TOKENIZED WITH WATERMARK
 @app.route("/kobo_image")
 def kobo_image():
     url = request.args.get("url")
@@ -1459,8 +1197,8 @@ def kobo_image():
         W, H = img.size
 
         # 🔥 Make text *obviously* large
-        font_size = max(14, min(W, H) // 28)
-        font = load_font(font_size, bold=False)
+        font_size = max(28, W // 18)
+        font = load_windows_font(font_size)
 
         overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
@@ -1639,647 +1377,8 @@ def api_sites():
     finally:
         cur.close()
         conn.close()
-# ------------------------------------------------------------------
-# -------------------------- Site View -----------------------------
-# ------------------------------------------------------------------
-@app.route("/site/<int:id>")
-def site_detail(id):
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
 
-    # Site + names
-    cursor.execute("""
-        SELECT s.*,
-               z.name AS zone_name,
-               dv.name AS division_name,
-               d.name AS district_name,
-               t.name AS tehsil_name
-        FROM site s
-        LEFT JOIN zone z      ON z.id = s.zone_id
-        LEFT JOIN division dv ON dv.id = s.division_id
-        LEFT JOIN district d  ON d.id = s.district_id
-        LEFT JOIN tehsil t    ON t.id = s.tehsil_id
-        WHERE s.id = %s
-    """, (id,))
-    site = cursor.fetchone()
 
-    if not site:
-        cursor.close()
-        conn.close()
-        return "Site not found", 404
-
-    # Inspection history (latest first)
-    cursor.execute("""
-        SELECT
-            id,
-            inspection_at,
-            image_1, image_2, image_3,
-            status
-        FROM inspection
-        WHERE site_id = %s AND status = 1
-        ORDER BY inspection_at DESC
-        LIMIT 50
-    """, (id,))
-    inspections = cursor.fetchall()
-
-    cursor.close()
-    conn.close()
-
-    return render_template("site_view.html", site=site, inspections=inspections)
-
-# ------------------------------------------------------------------
-# -------------------------- Site Edit -----------------------------
-# ------------------------------------------------------------------
-@app.route("/site/edit/<int:id>", methods=["GET", "POST"])
-def edit_site(id):
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
-
-    if request.method == "POST":
-        name = request.form.get("name")
-        code = request.form.get("code")
-        category = request.form.get("category")
-        plant_type = request.form.get("plant_type")
-        plant_status = request.form.get("plant_status")
-
-        cursor.execute("""
-            UPDATE site
-            SET name = %s,
-                code = %s,
-                category = %s,
-                plant_type = %s,
-                plant_status = %s
-            WHERE id = %s
-        """, (name, code, category, plant_type, plant_status, id))
-
-        conn.commit()
-        cursor.close()
-        conn.close()
-
-        return redirect(url_for("site_list"))
-
-    # GET request
-    cursor.execute("SELECT * FROM site WHERE id = %s", (id,))
-    site = cursor.fetchone()
-
-    cursor.close()
-    conn.close()
-
-    if not site:
-        return "Site not found", 404
-
-    return render_template("site_edit.html", site=site)
-
-
-# ------------------------------------------------------------------ #
-# ---------------------- CSV Export Route -------------------------- #
-# ------------------------------------------------------------------ #
-@app.route("/site_list/export/csv")
-def export_sites_csv():
-    where_clause, params = build_sites_list_where_and_params(request.args)
-
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
-
-    try:
-        data_query = f"""
-            SELECT
-                s.*,
-                z.name AS zone_name,
-                dv.name AS division_name,
-                d.name AS district_name,
-                t.name AS tehsil_name,
-
-                li.inspection_at AS last_inspection_at,
-                li.image_1 AS last_image_1,
-                li.image_2 AS last_image_2,
-                li.image_3 AS last_image_3
-            FROM site s
-            LEFT JOIN zone z      ON z.id = s.zone_id
-            LEFT JOIN division dv ON dv.id = s.division_id
-            LEFT JOIN district d  ON d.id = s.district_id
-            LEFT JOIN tehsil t    ON t.id = s.tehsil_id
-
-            LEFT JOIN (
-                SELECT i1.*
-                FROM inspection i1
-                INNER JOIN (
-                    SELECT site_id, MAX(inspection_at) AS max_inspection_at
-                    FROM inspection
-                    WHERE status = 1
-                    GROUP BY site_id
-                ) i2
-                  ON i2.site_id = i1.site_id
-                 AND (
-                      (i1.inspection_at = i2.max_inspection_at)
-                      OR (i1.inspection_at IS NULL AND i2.max_inspection_at IS NULL)
-                 )
-                WHERE i1.status = 1
-            ) li ON li.site_id = s.id
-
-            {where_clause}
-            ORDER BY s.id DESC
-        """
-        cursor.execute(data_query, params)
-        rows = cursor.fetchall()
-
-        out = StringIO()
-        writer = csv.writer(out)
-
-        headers = [
-            "#",  # ✅ numbering column
-            "code", "name", "zone", "division", "district", "tehsil",
-            "category", "plant_type", "latitude", "longitude",
-            "last_inspection_at", "plant_status"
-        ]
-        writer.writerow(headers)
-
-        status_map = {
-            1: "Functional",
-            0: "Dysfunctional",
-            2: "Partially Functional",
-            3: "Unfunded"
-        }
-
-        for idx, r in enumerate(rows, start=1):
-            last_dt = r.get("last_inspection_at")
-            last_str = last_dt.strftime("%Y-%m-%d") if last_dt else ""
-
-            # (kept from your code, even though not exported)
-            has_imgs = any([
-                (r.get("last_image_1") or "").strip(),
-                (r.get("last_image_2") or "").strip(),
-                (r.get("last_image_3") or "").strip(),
-            ])
-
-            writer.writerow([
-                idx,  # ✅ numbering value
-                r.get("code") or "",
-                r.get("name") or "",
-                r.get("zone_name") or r.get("zone_id") or "",
-                r.get("division_name") or r.get("division_id") or "",
-                r.get("district_name") or r.get("district_id") or "",
-                r.get("tehsil_name") or r.get("tehsil_id") or "",
-                r.get("category") or "",
-                r.get("plant_type") or "",
-                r.get("latitude") or "",
-                r.get("longitude") or "",
-                last_str,
-                status_map.get(r.get("plant_status"), "Unknown"),
-            ])
-
-        filename = f"sites_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-        resp = Response(out.getvalue(), mimetype="text/csv")
-        resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
-        resp.headers["Cache-Control"] = "no-store"
-        return resp
-
-    finally:
-        cursor.close()
-        conn.close()
-
-
-# ------------------------------------------------------------------ #
-# ---------------------- PDF Export Route -------------------------- #
-# ------------------------------------------------------------------ #
-@app.route("/site_list/export/pdf")
-def export_sites_pdf():
-    where_clause, params = build_sites_list_where_and_params(request.args)
-
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
-
-    try:
-        data_query = f"""
-            SELECT
-                s.code, s.name, s.category, s.plant_type, s.plant_status,
-                s.latitude, s.longitude,
-                z.name AS zone_name,
-                dv.name AS division_name,
-                d.name AS district_name,
-                t.name AS tehsil_name,
-                li.inspection_at AS last_inspection_at
-            FROM site s
-            LEFT JOIN zone z      ON z.id = s.zone_id
-            LEFT JOIN division dv ON dv.id = s.division_id
-            LEFT JOIN district d  ON d.id = s.district_id
-            LEFT JOIN tehsil t    ON t.id = s.tehsil_id
-            LEFT JOIN (
-                SELECT i1.*
-                FROM inspection i1
-                INNER JOIN (
-                    SELECT site_id, MAX(inspection_at) AS max_inspection_at
-                    FROM inspection
-                    WHERE status = 1
-                    GROUP BY site_id
-                ) i2
-                  ON i2.site_id = i1.site_id
-                 AND (
-                      (i1.inspection_at = i2.max_inspection_at)
-                      OR (i1.inspection_at IS NULL AND i2.max_inspection_at IS NULL)
-                 )
-                WHERE i1.status = 1
-            ) li ON li.site_id = s.id
-            {where_clause}
-            ORDER BY s.id DESC
-        """
-        cursor.execute(data_query, params)
-        rows = cursor.fetchall()
-
-        buffer = BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=landscape(A4),
-            leftMargin=18, rightMargin=18, topMargin=12, bottomMargin=12
-        )
-
-        styles = getSampleStyleSheet()
-        elems = []
-
-        elems.append(Paragraph("Sites List Export", styles["Title"]))
-        elems.append(Paragraph(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", styles["Normal"]))
-
-        filters_summary = ", ".join([f"{k}={v}" for k, v in request.args.items() if v not in ("", None)])
-        elems.append(Paragraph(f"Filters: {filters_summary if filters_summary else 'None (All records)'}", styles["Normal"]))
-        elems.append(Spacer(1, 10))
-
-        status_map = {
-            1: "Functional",
-            0: "Dysfunctional",
-            2: "Partially Functional",
-            3: "Unfunded"
-        }
-
-        # Wrap ONLY name, but keep it the same size as the whole table
-        name_style = styles["Normal"]
-        name_style.fontSize = 6
-        name_style.leading = 7
-
-        def esc(s: str) -> str:
-            s = (s or "")
-            return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-        def name_para(text: str) -> Paragraph:
-            return Paragraph(esc(text), name_style)
-
-        table_data = [[
-            "#",  # ✅ numbering column
-            "Code", "Name", "Zone", "Division", "District", "Tehsil",
-            "Category", "Plant Type", "Latitude", "Longitude",
-            "Last Inspection", "Plant Status"
-        ]]
-
-        for idx, r in enumerate(rows, start=1):
-            last_dt = r.get("last_inspection_at")
-            last_str = last_dt.strftime("%Y-%m-%d") if last_dt else "-"
-
-            table_data.append([
-                str(idx),  # ✅ numbering value
-                r.get("code") or "",
-                name_para(r.get("name") or ""),
-                r.get("zone_name") or "",
-                r.get("division_name") or "",
-                r.get("district_name") or "",
-                r.get("tehsil_name") or "",
-                r.get("category") or "",
-                r.get("plant_type") or "",
-                str(r.get("latitude") or ""),
-                str(r.get("longitude") or ""),
-                last_str,
-                status_map.get(r.get("plant_status"), "Unknown"),
-            ])
-
-        # IMPORTANT: make table slightly narrower than doc frame
-        slack = 0.90
-        available_w = doc.width * slack
-
-        # ✅ Updated fractions (added numbering column at start)
-        fractions = [
-            0.03,  # #
-            0.06,  # Code
-            0.28,  # Name
-            0.06,  # Zone
-            0.09,  # Division
-            0.09,  # District
-            0.09,  # Tehsil
-            0.07,  # Category
-            0.06,  # Plant Type
-            0.06,  # Latitude
-            0.06,  # Longitude
-            0.07,  # Last Inspection
-            0.08,  # Plant Status
-        ]
-        # sums to 1.00
-
-        col_widths = [available_w * f for f in fractions]
-        tbl = Table(table_data, repeatRows=1, colWidths=col_widths)
-
-        tbl.hAlign = "LEFT"
-
-        tbl.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.black),
-            ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-
-            ("FONTSIZE", (0, 0), (-1, 0), 6),
-            ("FONTSIZE", (0, 1), (-1, -1), 6),
-
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-
-            ("LEFTPADDING", (0, 0), (-1, -1), 2),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-            ("TOPPADDING", (0, 0), (-1, -1), 1),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
-
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.whitesmoke]),
-        ]))
-
-        elems.append(tbl)
-        doc.build(elems)
-
-        filename = f"sites_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-        pdf_bytes = buffer.getvalue()
-
-        resp = Response(pdf_bytes, mimetype="application/pdf")
-        resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
-        resp.headers["Cache-Control"] = "no-store"
-        return resp
-
-    finally:
-        cursor.close()
-        conn.close()
-
-# ------------------------------------------------------------------
-# ---------------------- Sites List Helper -------------------------
-# ------------------------------------------------------------------
-def build_sites_list_where_and_params(args):
-    # Base site filters (site table)
-    filters = {
-        "zone_id": args.get("zone_id"),
-        "division_id": args.get("division_id"),
-        "district_id": args.get("district_id"),
-        "tehsil_id": args.get("tehsil_id"),
-        "category": args.get("category"),
-        "plant_type": args.get("plant_type"),
-        "status": args.get("status"),
-        "plant_status": args.get("plant_status"),
-        "name": args.get("name"),
-        "code": args.get("code"),
-        "latitude": args.get("latitude"),
-        "longitude": args.get("longitude"),
-    }
-
-    inspection_from = args.get("inspection_from")  # YYYY-MM-DD
-    inspection_to = args.get("inspection_to")      # YYYY-MM-DD
-    has_image = args.get("has_image")              # "1" / "0" / ""
-
-    conditions = []
-    params = []
-
-    # site.* filters
-    for col, val in filters.items():
-        if val not in (None, "", "null"):
-            if col in ["name", "code"]:
-                conditions.append(f"s.{col} LIKE %s")
-                params.append(f"%{val}%")
-            elif col in ["latitude", "longitude"]:
-                conditions.append(f"s.{col} = %s")
-                params.append(val)
-            else:
-                conditions.append(f"s.{col} = %s")
-                params.append(val)
-
-    # latest inspection date range (li.inspection_at)
-    if inspection_from not in (None, "", "null"):
-        conditions.append("li.inspection_at >= %s")
-        params.append(inspection_from)
-
-    if inspection_to not in (None, "", "null"):
-        conditions.append("li.inspection_at < DATE_ADD(%s, INTERVAL 1 DAY)")
-        params.append(inspection_to)
-
-    # has_image filter (li.image_1..3)
-    if has_image == "1":
-        conditions.append("""
-            (
-              (li.image_1 IS NOT NULL AND li.image_1 <> '')
-              OR (li.image_2 IS NOT NULL AND li.image_2 <> '')
-              OR (li.image_3 IS NOT NULL AND li.image_3 <> '')
-            )
-        """)
-    elif has_image == "0":
-        conditions.append("""
-            (
-              (li.image_1 IS NULL OR li.image_1 = '')
-              AND (li.image_2 IS NULL OR li.image_2 = '')
-              AND (li.image_3 IS NULL OR li.image_3 = '')
-            )
-        """)
-
-    where_clause = "WHERE " + " AND ".join([c.strip() for c in conditions]) if conditions else ""
-    return where_clause, params
-
-# ------------------------------------------------------------------
-# ------------------------- Sites List -----------------------------
-# ------------------------------------------------------------------
-@app.route("/site_list")
-def sites_list():
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
-
-    # Pagination
-    page = request.args.get("page", 1, type=int)
-    per_page = 20
-    offset = (page - 1) * per_page
-
-    # ----------------------------
-    # Base site filters (site table)
-    # ----------------------------
-    filters = {
-        "zone_id": request.args.get("zone_id"),
-        "division_id": request.args.get("division_id"),
-        "district_id": request.args.get("district_id"),
-        "tehsil_id": request.args.get("tehsil_id"),
-        "category": request.args.get("category"),
-        "plant_type": request.args.get("plant_type"),
-        "status": request.args.get("status"),
-        "plant_status": request.args.get("plant_status"),
-        "name": request.args.get("name"),
-        "code": request.args.get("code"),
-        "latitude": request.args.get("latitude"),
-        "longitude": request.args.get("longitude"),
-    }
-
-    # NEW filters (latest inspection / images)
-    inspection_from = request.args.get("inspection_from")  # YYYY-MM-DD
-    inspection_to = request.args.get("inspection_to")      # YYYY-MM-DD
-    has_image = request.args.get("has_image")              # "1" / "0" / ""
-
-    conditions = []
-    params = []
-
-    # site.* filters
-    for col, val in filters.items():
-        if val not in (None, "", "null"):
-            if col in ["name", "code"]:
-                conditions.append(f"s.{col} LIKE %s")
-                params.append(f"%{val}%")
-            elif col in ["latitude", "longitude"]:
-                conditions.append(f"s.{col} = %s")
-                params.append(val)
-            else:
-                conditions.append(f"s.{col} = %s")
-                params.append(val)
-
-    # ----------------------------
-    # NEW: latest inspection date range (li.inspection_at)
-    # ----------------------------
-    if inspection_from not in (None, "", "null"):
-        # include only sites whose latest inspection date is >= from
-        conditions.append("li.inspection_at >= %s")
-        params.append(inspection_from)
-
-    if inspection_to not in (None, "", "null"):
-        # include whole 'to' date (inclusive) by comparing to next day
-        conditions.append("li.inspection_at < DATE_ADD(%s, INTERVAL 1 DAY)")
-        params.append(inspection_to)
-
-    # ----------------------------
-    # NEW: has_image filter for latest inspection images (li.image_1..3)
-    # NOTE: handles NULL and empty-string cases.
-    # ----------------------------
-    if has_image == "1":
-        conditions.append("""
-            (
-              (li.image_1 IS NOT NULL AND li.image_1 <> '')
-              OR (li.image_2 IS NOT NULL AND li.image_2 <> '')
-              OR (li.image_3 IS NOT NULL AND li.image_3 <> '')
-            )
-        """)
-    elif has_image == "0":
-        conditions.append("""
-            (
-              (li.image_1 IS NULL OR li.image_1 = '')
-              AND (li.image_2 IS NULL OR li.image_2 = '')
-              AND (li.image_3 IS NULL OR li.image_3 = '')
-            )
-        """)
-
-    where_clause = "WHERE " + " AND ".join([c.strip() for c in conditions]) if conditions else ""
-
-    # ----------------------------
-    # Count query
-    # IMPORTANT: include the same joins as the data query because we filter on li.*
-    # ----------------------------
-    count_query = f"""
-        SELECT COUNT(*) AS total
-        FROM site s
-        LEFT JOIN (
-            SELECT i1.*
-            FROM inspection i1
-            INNER JOIN (
-                SELECT site_id, MAX(inspection_at) AS max_inspection_at
-                FROM inspection
-                WHERE status = 1
-                GROUP BY site_id
-            ) i2
-              ON i2.site_id = i1.site_id
-             AND (
-                  (i1.inspection_at = i2.max_inspection_at)
-                  OR (i1.inspection_at IS NULL AND i2.max_inspection_at IS NULL)
-             )
-            WHERE i1.status = 1
-        ) li ON li.site_id = s.id
-        {where_clause}
-    """
-    cursor.execute(count_query, params)
-    total_records = cursor.fetchone()["total"]
-    total_pages = (total_records + per_page - 1) // per_page
-
-    # ----------------------------
-    # Data query
-    # ----------------------------
-    data_query = f"""
-        SELECT
-            s.*,
-            z.name AS zone_name,
-            dv.name AS division_name,
-            d.name AS district_name,
-            t.name AS tehsil_name,
-
-            li.inspection_at AS last_inspection_at,
-            li.image_1 AS last_image_1,
-            li.image_2 AS last_image_2,
-            li.image_3 AS last_image_3
-
-        FROM site s
-        LEFT JOIN zone z      ON z.id = s.zone_id
-        LEFT JOIN division dv ON dv.id = s.division_id
-        LEFT JOIN district d  ON d.id = s.district_id
-        LEFT JOIN tehsil t    ON t.id = s.tehsil_id
-
-        -- latest inspection per site
-        LEFT JOIN (
-            SELECT i1.*
-            FROM inspection i1
-            INNER JOIN (
-                SELECT site_id, MAX(inspection_at) AS max_inspection_at
-                FROM inspection
-                WHERE status = 1
-                GROUP BY site_id
-            ) i2
-              ON i2.site_id = i1.site_id
-             AND (
-                  (i1.inspection_at = i2.max_inspection_at)
-                  OR (i1.inspection_at IS NULL AND i2.max_inspection_at IS NULL)
-             )
-            WHERE i1.status = 1
-        ) li ON li.site_id = s.id
-
-        {where_clause}
-        ORDER BY s.id DESC
-        LIMIT %s OFFSET %s
-    """
-    cursor.execute(data_query, params + [per_page, offset])
-    sites = cursor.fetchall()
-
-    # Dropdowns (id + name)
-    cursor.execute("SELECT id, name FROM zone ORDER BY name")
-    zones = cursor.fetchall()
-
-    cursor.execute("SELECT id, name FROM division ORDER BY name")
-    divisions = cursor.fetchall()
-
-    cursor.execute("SELECT id, name FROM district ORDER BY name")
-    districts = cursor.fetchall()
-
-    cursor.execute("SELECT id, name FROM tehsil ORDER BY name")
-    tehsils = cursor.fetchall()
-
-    # category & plant_type dropdowns from site table
-    cursor.execute("SELECT DISTINCT category FROM site WHERE category IS NOT NULL ORDER BY category")
-    categories = [r["category"] for r in cursor.fetchall()]
-
-    cursor.execute("SELECT DISTINCT plant_type FROM site WHERE plant_type IS NOT NULL ORDER BY plant_type")
-    plants = [r["plant_type"] for r in cursor.fetchall()]
-
-    cursor.close()
-    conn.close()
-
-    return render_template(
-        "site_list.html",
-        sites=sites,
-        zones=zones,
-        divisions=divisions,
-        districts=districts,
-        tehsils=tehsils,
-        categories=categories,
-        plants=plants,
-        total_pages=total_pages,
-        page=page,
-        offset=offset
-    )
 
 # 🔹 Get zones code new dashbord admin_dashbord selctor 
 @app.route("/db/zones")
@@ -2570,6 +1669,7 @@ def forgot_password():
         flash("Password reset link sent to your email!", "success")
         return redirect(url_for("user_login"))
     return render_template("forgot_password.html")
+
 
 @app.route("/download_project/<int:id>")
 def download_project(id):
@@ -2900,6 +2000,7 @@ def bulk_delete_projects():
         conn.close()
 
     return redirect(url_for('project_summary_table'))
+
 
 
 # --------------------- Edit Project --------------------
@@ -3528,11 +2629,9 @@ def pending_edits():
 
             category = str(cd.get("category", "")).lower()
 
-            # ✅ FIX: sirf progress dict use karo
             progress_source = cd.get("progress")
-
-            if not isinstance(progress_source, dict):
-                progress_source = {}   # <-- IMPORTANT FIX
+            if not isinstance(progress_source, dict) or not progress_source:
+                progress_source = cd
 
             if "cluster" in category:
                 cd["progress_type"] = "cluster"
@@ -3902,6 +3001,8 @@ def mark_notifications_read():
     return jsonify({"status": "success"})
 
 
+
+
 # ---------------- Employee Dashboard ----------------
 @app.route('/employee')
 def employee_dashboard():
@@ -4117,7 +3218,9 @@ def check_due_soon_projects():
     conn.close()
     return projects
 
+
 # ---------------- Project Summary Table (CRUD) ----------------
+
 @app.route("/project_summary_table")
 def project_summary_table():
     conn = get_db_connection()
@@ -4229,8 +3332,8 @@ def project_summary_table():
         page=page,
         offset=offset
     )
-
 # ---------------- add_project_summary route ----------------
+
 @app.route("/add_project_summary", methods=["GET", "POST"])
 @requires_permission("add_project")
 def add_project_summary():
@@ -4407,47 +3510,185 @@ def get_map_data():
         if conn:
             conn.close()
 
+
 # ---------------- Dropdown endpoints (using punjab_data if exists) ----------------
 # Make sure punjab_data is defined (or combine these endpoints with DB queries)
 punjab_data = globals().get("punjab_data", {})
 
-# ---------------- Helper: checkbox truthy ----------------
-def is_checked(val):
-    """
-    Robust checkbox parser:
-    - HTML checkbox default sends "on"
-    - sometimes custom code sends "1"/"true"
-    - sometimes you may have value="10" (still means checked)
-    """
-    if val is None:
-        return False
-    s = str(val).strip().lower()
-    return s not in ("", "0", "false", "none", "null", "off")
+# @app.route("/get_divisions/<zone>")
+# def get_divisions(zone):
+#     divisions = list(punjab_data.get(zone, {}).keys())
+#     return jsonify(divisions)
 
-# ---------------- Helper: safe JSON list ----------------
-def safe_json_list(v):
-    if not v:
-        return []
-    try:
-        if isinstance(v, (list, tuple)):
-            return list(v)
-        return json.loads(v)
-    except Exception:
-        # fallback for old comma-separated format
-        try:
-            return [x.strip() for x in str(v).split(",") if x.strip()]
-        except Exception:
-            return []
+
+# @app.route("/get_districts/<zone>/<division>")
+# def get_districts(zone, division):
+#     districts = list(punjab_data.get(zone, {}).get(division, {}).keys())
+#     return jsonify(districts)
+
+
+# @app.route("/get_tehsils/<zone>/<division>/<district>")
+# def get_tehsils(zone, division, district):
+#     tehsils = punjab_data.get(zone, {}).get(division, {}).get(district, [])
+#     return jsonify(tehsils)
+
+
+# @app.route("/get_name_by_tehsil")
+# def get_sites_by_tehsil():
+#     tehsil = request.args.get("tehsil")
+#     if not tehsil:
+#         return jsonify([])
+
+#     conn = get_db_connection()
+#     cursor = conn.cursor(dictionary=True)
+#     try:
+#         cursor.execute("""
+#             SELECT name 
+#             FROM project_summary_table 
+#             WHERE tehsil=%s
+#             ORDER BY name
+#         """, (tehsil,))
+#         sites = cursor.fetchall()
+#         return jsonify(sites)
+#     except Exception as e:
+#         print("Error fetching names:", e)
+#         return jsonify([])
+#     finally:
+#         cursor.close()
+#         conn.close()
+
+
+# @app.route("/db/zones")
+# def db_zones():
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT zone 
+#         FROM project_summary_table 
+#         ORDER BY zone
+#     """)
+#     data = [r["zone"] for r in cur.fetchall()]
+
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
+
+# @app.route("/db/divisions/<zone>")
+# def db_divisions(zone):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT division 
+#         FROM project_summary_table 
+#         WHERE zone=%s
+#         ORDER BY division
+#     """, (zone,))
+
+#     data = [r["division"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
+
+# @app.route("/db/districts/<zone>/<division>")
+# def db_districts(zone, division):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT district
+#         FROM project_summary_table
+#         WHERE zone=%s AND division=%s
+#         ORDER BY district
+#     """, (zone, division))
+
+#     data = [r["district"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
+
+
+# @app.route("/db/tehsils/<zone>/<division>/<district>")
+# def db_tehsils(zone, division, district):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT tehsil
+#         FROM project_summary_table
+#         WHERE zone=%s AND division=%s AND district=%s
+#         ORDER BY tehsil
+#     """, (zone, division, district))
+
+#     data = [r["tehsil"] for r in cur.fetchall()]
+
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
+
+
+# @app.route("/db/categories/<zone>/<division>/<district>/<tehsil>")
+# def db_categories(zone, division, district, tehsil):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT DISTINCT category
+#         FROM project_summary_table
+#         WHERE TRIM(zone)=TRIM(%s)
+#           AND TRIM(division)=TRIM(%s)
+#           AND TRIM(district)=TRIM(%s)
+#           AND TRIM(tehsil)=TRIM(%s)
+#         ORDER BY category
+#     """, (zone, division, district, tehsil))
+
+#     data = [r["category"] for r in cur.fetchall()]
+#     cur.close()
+#     conn.close()
+#     return jsonify(data)
+
+# @app.route("/db/projects_by_category")
+# def db_projects_by_category():
+#     zone = request.args.get("zone")
+#     division = request.args.get("division")
+#     district = request.args.get("district")
+#     tehsil = request.args.get("tehsil")
+#     category = request.args.get("category")
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT id, name
+#         FROM project_summary_table
+#         WHERE TRIM(zone)=TRIM(%s)
+#           AND TRIM(division)=TRIM(%s)
+#           AND TRIM(district)=TRIM(%s)
+#           AND TRIM(tehsil)=TRIM(%s)
+#           AND TRIM(category)=TRIM(%s)
+#         ORDER BY name
+#     """, (zone, division, district, tehsil, category))
+
+#     data = cur.fetchall()
+
+#     cur.close()
+#     conn.close()
+
+#     return jsonify(data)
+
+
+
+
 
 @app.route("/update_project")
 def update_project():
-    # keep simple render, optional project_id query param won't break anything
     return render_template("update_project.html")
 
 @app.route("/update_project_location", methods=["POST"])
 @login_required
 def update_project_location():
-    data = request.get_json() or {}
+    data = request.get_json()
 
     project_id = data.get("project_id")
     latitude = data.get("latitude")
@@ -4472,7 +3713,11 @@ def update_project_location():
     return jsonify({"success": True})
 
 
-# ----------------- Fetch project for offline / ajax -----------------
+
+
+# ----------------- Update Project POST -----------------
+
+
 @app.route("/get_project_data/<int:project_id>")
 def get_project_data(project_id):
     conn = get_db_connection()
@@ -4487,26 +3732,35 @@ def get_project_data(project_id):
     project = cur.fetchone()
 
     if not project:
-        cur.close()
-        conn.close()
         return jsonify({}), 404
 
-    # ✅ attachments JSON -> list
-    project["attachments_list"] = safe_json_list(project.get("attachments"))
+    # ✅ attachments ko list me convert karo
+    project["attachments_list"] = (
+        project["attachments"].split(",")
+        if project.get("attachments")
+        else []
+    )
 
     cur.close()
     conn.close()
+
     return jsonify(project)
 
+# updated_project  and calculated code start here
+
+from datetime import datetime
+import os, json
+from flask import request, flash, redirect, url_for
 
 # ---------------- Helper Function ----------------
 def calculate_project_status(data):
-    category = (data.get("category") or "").lower().strip()
+    category = (data.get("category") or "").lower()
 
     # ---------------- Standalone ----------------
     if category != "cluster":
+
         civil_values = [float(data.get(f"civil_work_{i}", 0) or 0) for i in range(1, 9)]
-        elec_values  = [float(data.get(f"electricity_{i}", 0) or 0) for i in range(1, 5)]  # ✅ 1..4
+        elec_values = [float(data.get(f"electricity_{i}", 0) or 0) for i in range(1, 4)]
 
         fp = float(data.get("fp_installed", 0) or 0)
         solar = float(data.get("solar", 0) or 0)
@@ -4514,9 +3768,11 @@ def calculate_project_status(data):
 
         all_fields = civil_values + elec_values + [fp, solar, commissioned]
 
+        # 1️⃣ Nothing started
         if all(v == 0 for v in all_fields):
             return "Not Started"
 
+        # 2️⃣ Fully completed (ALL required fields)
         if (
             all(v > 0 for v in civil_values) and
             all(v > 0 for v in elec_values) and
@@ -4526,6 +3782,7 @@ def calculate_project_status(data):
         ):
             return "Completed"
 
+        # 3️⃣ Partial progress
         return "In Progress"
 
     # ---------------- Cluster ----------------
@@ -4534,7 +3791,7 @@ def calculate_project_status(data):
         if k.startswith("cluster_")
     ]
 
-    if not cluster_values or all(v == 0 for v in cluster_values):
+    if all(v == 0 for v in cluster_values):
         return "Not Started"
 
     if all(v > 0 for v in cluster_values):
@@ -4542,12 +3799,322 @@ def calculate_project_status(data):
 
     return "In Progress"
 
-def form_value(data, field, fallback=None):
-    # use submitted form value if the key exists (even if it's empty "")
-    if field in data:
-        return data.get(field)
-    return fallback
 
+
+# ---------------- Update Project Route ----------------
+
+# @app.route("/update_project/<int:project_id>", methods=["POST"])
+# def save_project_update(project_id):
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     # ---------------- Load project ----------------
+#     cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
+#     project = cur.fetchone()
+#     if not project:
+#         flash("⚠️ Project not found.", "warning")
+#         return redirect(url_for("admin_dashboard"))
+
+#     # ---------------- Load zones ----------------
+#     cur.execute("SELECT DISTINCT zone FROM project_summary_table ORDER BY zone")
+#     zones = [r["zone"] for r in cur.fetchall()]
+
+#     cur.close()
+#     conn.close()
+
+#     # ---------------- Prepare PRESELECT for JS ----------------
+#     PRESELECT = {
+#         "zone": project.get("zone"),
+#         "division": project.get("division"),
+#         "district": project.get("district"),
+#         "tehsil": project.get("tehsil"),
+#         "category": project.get("category"),
+#         "project_id": project_id
+#     }
+
+#     data = request.form
+#     files = request.files.getlist("images")
+
+#     # ---------------- BASIC FIELDS ----------------
+#     basic_fields = [
+#         "name","code","title","cluster","sub_project","description",
+#         "plant_type","category","work_order_date","district","tehsil",
+#         "division","zone","latitude","longitude","remarks","contractor",
+#         "contractor_contact","source","land_ownership","population_count"
+#     ]
+
+#     # ---------------- DEFAULT PERCENTAGES ----------------
+#     civilPerc = [10,15,5,20,20,10,10,10]
+#     elecPerc = [25,50,25]
+#     fpPercent = 30
+#     solarPercent = 5
+#     commPercent = 5
+#     CLUSTER_FIELDS = {
+#         "cluster_civil_1": 1, "cluster_civil_2": 1, "cluster_civil_3": 5, "cluster_civil_4": 3,
+#         "cluster_civil_5": 3, "cluster_civil_6": 5, "cluster_civil_7": 5, "cluster_civil_8": 1, "cluster_civil_9": 1,
+#         "cluster_ohr_1": 5, "cluster_ohr_2": 5, "cluster_ohr_3": 5, "cluster_ohr_4": 5, "cluster_ohr_5": 5,
+#         "cluster_pipeline_1": 5, "cluster_pipeline_2": 10, "cluster_pipeline_3": 5,
+#         "cluster_markaz_1": 1, "cluster_markaz_2": 5, "cluster_markaz_3": 5, "cluster_markaz_4": 2,
+#         "cluster_markaz_5": 3, "cluster_markaz_6": 2, "cluster_markaz_7": 1, "cluster_markaz_8": 1,
+#         "cluster_electricity_1": 1.25, "cluster_electricity_2": 2.5, "cluster_electricity_3": 1.25,
+#         "cluster_commissioning": 5
+#     }
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     try:
+#         # ---------------- Load Project ----------------
+#         cur.execute("SELECT * FROM project_summary_table WHERE id=%s", (project_id,))
+#         project = cur.fetchone()
+#         if not project:
+#             flash("⚠️ Project not found.", "warning")
+#             return redirect(url_for("admin_dashboard"))
+
+#         # ---------------- Determine category ----------------
+#         category = (data.get("category") or project.get("category") or "").strip().lower()
+
+#         # -------------------- SAVE AS DRAFT --------------------
+#         action_type = data.get("action_type", "send")
+#         if action_type == "draft":
+#             draft_data = {}
+
+#             # ---------------- Basic fields ----------------
+#             for field in basic_fields:
+#                 if field == "population_count":
+#                     try:
+#                         draft_data[field] = int(data.get(field) or project.get(field) or 0)
+#                     except:
+#                         draft_data[field] = project.get(field) or 0
+#                 else:
+#                     draft_data[field] = data.get(field) or project.get(field)
+
+#             # ---------------- Standalone project ----------------
+#             if category != "cluster":
+#                 # Civil Work
+#                 for i in range(1, 9):
+#                     draft_data[f"civil_work_{i}"] = civilPerc[i-1] if data.get(f"civil_work_{i}") in ["on","1","true"] else 0.0
+#                 # Electricity
+#                 for i in range(1, 4):
+#                     draft_data[f"electricity_{i}"] = elecPerc[i-1] if data.get(f"electricity_{i}") in ["on","1","true"] else 0.0
+#                 # FP / Solar / Commissioned
+#                 # ---------- FP Installed (2 steps) ----------
+#                 fp1 = 10 if data.get("fp_1") in ["on", "1", "true"] else 0
+#                 fp2 = 20 if data.get("fp_2") in ["on", "1", "true"] else 0
+                
+#                 draft_data["fp_1"] = fp1
+#                 draft_data["fp_2"] = fp2
+#                 draft_data["fp_installed"] = fp1 + fp2
+#                 # ---------- Solar Installation (3 steps) ----------
+#                 s1 = 1 if data.get("solar_1") in ["on", "1", "true"] else 0
+#                 s2 = 2 if data.get("solar_2") in ["on", "1", "true"] else 0
+#                 s3 = 2 if data.get("solar_3") in ["on", "1", "true"] else 0
+                
+#                 draft_data["solar_1"] = s1
+#                 draft_data["solar_2"] = s2
+#                 draft_data["solar_3"] = s3
+                
+#                 solar_total = s1 + s2 + s3
+#                 draft_data["solar"] = solar_total
+#                 draft_data["solar_availability"] = 1 if solar_total > 0 else 0
+#                 draft_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
+#                 # Clear cluster fields
+#                 for k in project.keys():
+#                     if k.startswith("cluster_"):
+#                         draft_data[k] = 0.0
+
+#             # ---------------- Cluster project ----------------
+#             else:
+#                 for k, percent in CLUSTER_FIELDS.items():
+#                     draft_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
+#                 # Clear standalone fields
+#                 for k in project.keys():
+#                     if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
+#                         draft_data[k] = 0.0
+
+#             # ---------------- Attachments & Status ----------------
+#             draft_data["attachments"] = project.get("attachments") or "[]"
+#             draft_data["status"] = "Draft"
+#             draft_data["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+#             # ---------------- SQL UPDATE ----------------
+#             set_clause = ", ".join([f"{k}=%s" for k in draft_data])
+#             values = list(draft_data.values()) + [project_id]
+#             cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+#             conn.commit()
+
+#             flash("📝 Project saved as draft!", "info")
+#             return redirect(url_for("update_project", project_id=project_id))
+
+#         # -------------------- NORMAL UPDATE --------------------
+#         update_data = {}
+
+#         # ---------------- Basic fields ----------------
+#         for field in basic_fields:
+#             if field == "population_count":
+#                 try:
+#                     update_data[field] = int(data.get(field) or project.get(field) or 0)
+#                 except:
+#                     update_data[field] = project.get(field) or 0
+#             else:
+#                 update_data[field] = data.get(field) or project.get(field)
+
+#         # ---------------- Standalone project ----------------
+#         if category != "cluster":
+#             TOTAL_CIVIL = 55
+#             civil_weights = civilPerc  # [10,15,5,20,20,10,10,10]
+            
+#             for i in range(1, 9):
+#                 field = f"civil_work_{i}"
+#                 if data.get(field) in ["on","1","true"]:
+#                     update_data[field] = round((civil_weights[i-1] / 100) * TOTAL_CIVIL, 2)
+#                 else:
+#                     update_data[field] = 0.0
+            
+#             TOTAL_ELECT = 5
+#             elec_weights = elecPerc  # [25,50,25]
+            
+#             for i in range(1,4):
+#                 field = f"electricity_{i}"
+#                 if data.get(field) in ["on","1","true"]:
+#                     update_data[field] = round((elec_weights[i-1] / 100) * TOTAL_ELECT, 2)
+#                 else:
+#                     update_data[field] = 0.0
+
+#             # ---------- FP Installed (2 steps) ----------
+#             fp1 = 10 if data.get("fp_1") in ["on", "1", "true"] else 0
+#             fp2 = 20 if data.get("fp_2") in ["on", "1", "true"] else 0
+            
+#             update_data["fp_1"] = fp1
+#             update_data["fp_2"] = fp2
+            
+#             # Total FP Installed %
+#             update_data["fp_installed"] = fp1 + fp2
+
+
+#             # ---------- Solar Installation (3 steps) ----------
+#             s1 = 1 if data.get("solar_1") in ["on", "1", "true"] else 0
+#             s2 = 2 if data.get("solar_2") in ["on", "1", "true"] else 0
+#             s3 = 2 if data.get("solar_3") in ["on", "1", "true"] else 0
+            
+#             update_data["solar_1"] = s1
+#             update_data["solar_2"] = s2
+#             update_data["solar_3"] = s3
+            
+#             solar_total = s1 + s2 + s3
+#             update_data["solar"] = solar_total
+            
+#             # availability = agar koi bhi solar step complete ho
+#             update_data["solar_availability"] = 1 if solar_total > 0 else 0
+
+#             update_data["commissioned"] = commPercent if data.get("commissioned") in ["on","1","true"] else 0.0
+#             # Clear cluster fields
+#             for k in project.keys():
+#                 if k.startswith("cluster_"):
+#                     update_data[k] = 0.0
+
+#         # ---------------- Cluster project ----------------
+#         else:
+#             for k, percent in CLUSTER_FIELDS.items():
+#                 update_data[k] = percent if data.get(k) in ["on","1","true"] else 0.0
+#             # Clear standalone fields
+#             for k in project.keys():
+#                 if k.startswith("civil_work_") or k.startswith("electricity_") or k in ["fp_installed","solar","solar_availability","commissioned","non_commissioned"]:
+#                     update_data[k] = 0.0
+
+#         # ---------------- Calculate Status ----------------
+#         update_data["status"] = calculate_project_status(update_data)
+
+#         # ---------------- Timestamps ----------------
+#         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+#         update_data["updated_at"] = now
+#         update_data["validated_at"] = now
+
+#         # ---------------- IMAGE UPLOAD ----------------
+#         # ---------------- IMAGE UPLOAD (FIXED) ----------------
+
+#         MAX_FILES = 3
+#         MAX_FILE_SIZE = 10 * 1024 * 1024  # 1MB per image
+#         ALLOWED_EXT = {"jpg", "jpeg", "png"}
+        
+#         # 🔴 IMPORTANT: Flask ko 413 handle karne do
+#         app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB total request
+        
+#         division = update_data.get("division") or project.get("division")
+#         upload_folder = os.path.join(app.static_folder, "uploads", "divisions", division)
+#         os.makedirs(upload_folder, exist_ok=True)
+        
+#         existing_images = json.loads(project.get("attachments") or "[]")
+#         new_images = []
+        
+#         # check agar koi nayi image ayi hai
+#         has_new = any(f and f.filename for f in files)
+        
+#         if has_new:
+        
+#             # 🧹 purani images delete karo
+#             for img in existing_images:
+#                 try:
+#                     os.remove(os.path.join(upload_folder, img))
+#                 except Exception:
+#                     pass
+        
+#             seq = 1
+        
+#             for file in files:
+        
+#                 if not file or not file.filename:
+#                     continue
+        
+#                 if len(new_images) >= MAX_FILES:
+#                     break
+        
+#                 # 📏 correct file size check
+#                 file.seek(0, os.SEEK_END)
+#                 size = file.tell()
+#                 file.seek(0)
+        
+#                 if size > MAX_FILE_SIZE:
+#                     flash(f"⚠️ {file.filename} exceeds 1MB", "warning")
+#                     continue
+        
+#                 # 🧾 extension validation
+#                 ext = file.filename.rsplit(".", 1)[-1].lower()
+#                 if ext not in ALLOWED_EXT:
+#                     flash(f"⚠️ {file.filename} format not allowed", "warning")
+#                     continue
+        
+#                 # 🏷️ safe filename
+#                 filename = f"{project_id}_{str(seq).zfill(3)}.{ext}"
+#                 file.save(os.path.join(upload_folder, filename))
+        
+#                 new_images.append(filename)
+#                 seq += 1
+        
+#             update_data["attachments"] = json.dumps(new_images)
+        
+#         else:
+#             # koi nayi image nahi ayi → purani hi rehne do
+#             update_data["attachments"] = json.dumps(existing_images)
+
+
+#         # ---------------- SQL UPDATE ----------------
+#         set_clause = ", ".join([f"{k}=%s" for k in update_data])
+#         values = list(update_data.values()) + [project_id]
+#         cur.execute(f"UPDATE project_summary_table SET {set_clause} WHERE id=%s", values)
+#         conn.commit()
+
+#         flash("✅ Project updated successfully!", "success")
+
+#     except Exception as e:
+#         conn.rollback()
+#         flash(f"❌ Error updating project: {e}", "danger")
+
+#     finally:
+#         cur.close()
+#         conn.close()
+
+#     return redirect(url_for("update_project", project_id=project_id))
 
 @app.route("/update_project/<int:project_id>", methods=["POST"])
 def save_project_update(project_id):
@@ -4962,6 +4529,128 @@ def save_project_update(project_id):
 
     return redirect(url_for("update_project", project_id=project_id))
 
+# @app.route("/db/full_master")
+# def full_master():
+#     try:
+#         conn = get_db_connection()
+#         cur = conn.cursor(dictionary=True)
+#         cur.execute("""
+#             SELECT id, name, zone, division, district, tehsil, category
+#             FROM project_summary_table
+#         """)
+#         data = cur.fetchall()
+#         cur.close()
+#         conn.close()
+#         return jsonify(data)
+#     except Exception as e:
+#         print("Error fetching master data:", e)
+#         return jsonify([]), 500
+
+# aprovel ,rejected,pending code start
+
+# Function to extract tehsil and site_name from JSON
+def extract_tehsil_and_site(change_data_json):
+    try:
+        data = json.loads(change_data_json)
+        return {'tehsil': data.get('tehsil'), 'site_name': data.get('name')}
+    except (json.JSONDecodeError, TypeError):
+        return {'tehsil': None, 'site_name': None}
+
+# Route to show projects by user and status
+
+@app.route('/projects/<int:user_id>/<status>')
+def projects_by_status(user_id, status):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    query = """
+        SELECT id, project_id, editor_user_id, approver_id, status, change_data, approved_at, rejected_at
+        FROM project_edits_pending
+        WHERE editor_user_id = %s AND (
+            LOWER(status) = LOWER(%s) OR
+            (%s = 'approved' AND approved_at IS NOT NULL)
+        )
+    """
+    cursor.execute(query, (user_id, status, status))
+    rows = cursor.fetchall()
+    
+    projects_info = []
+    for row in rows:
+        site_info = extract_tehsil_and_site(row['change_data'])
+        projects_info.append({
+            'id': row['id'],
+            'project_id': row['project_id'],
+            'editor_user_id': row['editor_user_id'],
+            'approver_id': row['approver_id'],
+            'status': row['status'],
+            'tehsil': site_info['tehsil'],
+            'site_name': site_info['site_name'],
+            'approved_at': row['approved_at'],
+            'rejected_at': row['rejected_at']
+        })
+    
+    cursor.close()
+    conn.close()
+    
+    return render_template('projects_status.html', projects=projects_info, status=status.capitalize())
+# aprovel ,rejected,pending code end
+
+# @app.route("/db/full_master_incremental")
+# def full_master_incremental():
+#     last_id = request.args.get("last_id", 0, type=int)
+
+#     conn = get_db_connection()
+#     cur = conn.cursor(dictionary=True)
+
+#     cur.execute("""
+#         SELECT 
+#             id, zone, division, district, tehsil, category, name AS project_name,
+            
+#             -- Cluster Progress
+#             cluster_civil_1, cluster_civil_2, cluster_civil_3, cluster_civil_4, cluster_civil_5,
+#             cluster_civil_6, cluster_civil_7, cluster_civil_8, cluster_civil_9,
+#             cluster_ohr_1, cluster_ohr_2, cluster_ohr_3, cluster_ohr_4, cluster_ohr_5,
+#             cluster_pipeline_1, cluster_pipeline_2, cluster_pipeline_3,
+#             cluster_markaz_1, cluster_markaz_2, cluster_markaz_3, cluster_markaz_4,
+#             cluster_markaz_5, cluster_markaz_6, cluster_markaz_7, cluster_markaz_8,
+#             cluster_electricity_1, cluster_electricity_2, cluster_electricity_3, cluster_electricity_4,
+#             cluster_commissioning,
+
+#             -- Standalone Progress
+#             civil_work_1, civil_work_2, civil_work_3, civil_work_4, civil_work_5, civil_work_6, civil_work_7, civil_work_8,
+#             electricity_1, electricity_2, electricity_3, electricity_4,
+#             fp_1, fp_2,
+#             solar_1, solar_2, solar_3,
+#             commissioned,
+
+#             -- Plant type & attachments
+#             plant_type, attachments
+
+#         FROM project_summary_table
+#         WHERE id > %s
+#         ORDER BY id ASC
+#     """, (last_id,))
+
+#     data = cur.fetchall()
+
+#     # ---------------- Attachments JSON decode ----------------
+#     for row in data:
+#         if row.get("attachments"):
+#             try:
+#                 row["attachments"] = json.loads(row["attachments"])
+#             except:
+#                 row["attachments"] = []
+#         else:
+#             row["attachments"] = []
+
+#     cur.close()
+#     conn.close()
+
+#     return jsonify(data)
+
+import json
+from flask import jsonify, request
+
 @app.route("/db/full_master_incremental")
 def full_master_incremental():
     try:
@@ -5020,9 +4709,10 @@ def full_master_incremental():
         return jsonify({"error": str(e)}), 500
 
 
-@app.errorhandler(RequestEntityTooLarge)
-def handle_file_too_large(e):
-    return jsonify({"error": "File too large"}), 413
+
+
+
+from werkzeug.exceptions import RequestEntityTooLarge
 
 @app.errorhandler(RequestEntityTooLarge)
 def handle_file_too_large(e):
@@ -5222,6 +4912,7 @@ def send_draft(project_id):
     finally:
         cur.close()
         conn.close()
+
 
 @app.context_processor
 def inject_notifications():
@@ -5882,6 +5573,7 @@ def import_excel():
 
 @app.route("/get_columns")
 def get_columns():
+    from flask import jsonify
     import mysql.connector
 
     try:
@@ -6059,6 +5751,9 @@ def get_graph_data():
 
     return jsonify(data)
 
+
+from flask import Flask, render_template, send_from_directory
+
 # Serve manifest.json at root
 @app.route('/manifest.json')
 def manifest():
@@ -6069,13 +5764,28 @@ def manifest():
 def service_worker():
     return send_from_directory('static/js', 'service-worker.js')
 
+
+
 @app.route('/favicon.ico')
 def favicon():
     return send_from_directory(app.static_folder, 'favicon.ico')
 
+
+
+# @app.route("/settings")
+# @login_required
+# def settings():
+#     if session.get('user_role') != 'admin':
+#         flash("⚠️ Only Admin can access Settings", "danger")
+#         return redirect(url_for('admin_dashboard'))
+#     return render_template("settings.html")
+
+
+
 @app.route('/profile')
 def profile():
     return render_template('profile.html')
+
 
 # ---------------- Run App ----------------
 if __name__ == "__main__":
